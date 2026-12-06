@@ -1,0 +1,78 @@
+<?xml version="1.0"?>
+<!--
+  GENERATED FILE. Do not edit.
+
+  Produced by tools/gen_urdf.py from
+      ros2_ws/src/roxx_bringup/config/global_frames.yaml
+  Regenerate with `tools/gen_urdf.py`; `tools/run_all_tests.sh` fails if this file is stale
+  (tools/gen_urdf.py check mode).
+
+  Links and static joints only. Mass, collision and visual geometry live with the airframe
+  model; this file exists so that the transform tree the nodes see is the same tree the
+  mechanical drawing shows.
+-->
+<robot name="roxx_x4">
+  <link name="base_link"/>
+  <link name="oakd_link"/>
+  <link name="oakd_link_optical"/>
+  <link name="rplidar_link"/>
+  <link name="down_cam_link"/>
+  <link name="tof_link"/>
+  <link name="imu_link"/>
+  <link name="rotor_fl"/>
+  <link name="rotor_fr"/>
+  <link name="rotor_rl"/>
+  <link name="rotor_rr"/>
+
+  <joint name="base_link_to_rotor_fl" type="fixed">
+    <parent link="base_link"/>
+    <child link="rotor_fl"/>
+    <origin xyz="0.17 0.17 0.045" rpy="0 0 0"/>
+  </joint>
+  <joint name="base_link_to_rotor_fr" type="fixed">
+    <parent link="base_link"/>
+    <child link="rotor_fr"/>
+    <origin xyz="0.17 -0.17 0.045" rpy="0 0 0"/>
+  </joint>
+  <joint name="base_link_to_rotor_rl" type="fixed">
+    <parent link="base_link"/>
+    <child link="rotor_rl"/>
+    <origin xyz="-0.17 0.17 0.045" rpy="0 0 0"/>
+  </joint>
+  <joint name="base_link_to_rotor_rr" type="fixed">
+    <parent link="base_link"/>
+    <child link="rotor_rr"/>
+    <origin xyz="-0.17 -0.17 0.045" rpy="0 0 0"/>
+  </joint>
+
+  <joint name="base_link_to_oakd_link" type="fixed">
+    <parent link="base_link"/>
+    <child link="oakd_link"/>
+    <origin xyz="0.1 0.02 0.03" rpy="0 -0.261799 0"/>
+  </joint>
+  <joint name="oakd_link_to_oakd_link_optical" type="fixed">
+    <parent link="oakd_link"/>
+    <child link="oakd_link_optical"/>
+    <origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/>
+  </joint>
+  <joint name="base_link_to_rplidar_link" type="fixed">
+    <parent link="base_link"/>
+    <child link="rplidar_link"/>
+    <origin xyz="0 0 0.055" rpy="0 0 0"/>
+  </joint>
+  <joint name="base_link_to_down_cam_link" type="fixed">
+    <parent link="base_link"/>
+    <child link="down_cam_link"/>
+    <origin xyz="0.02 0 -0.045" rpy="0 -1.5708 0"/>
+  </joint>
+  <joint name="base_link_to_tof_link" type="fixed">
+    <parent link="base_link"/>
+    <child link="tof_link"/>
+    <origin xyz="-0.02 0 -0.045" rpy="0 -1.5708 0"/>
+  </joint>
+  <joint name="base_link_to_imu_link" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+</robot>

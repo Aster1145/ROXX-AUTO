@@ -143,6 +143,25 @@ fi
 
 echo
 echo "=== Offline mission prediction ========================================"
+# The URDF is generated from the frame YAML; a stale one means the camera mount in the
+# transform tree disagrees with the camera mount every node uses, which moves every
+# survivor tag by the difference.
+if python3 tools/gen_urdf.py --check >"$TMP/urdf.out" 2>&1; then
+  PASSED=$((PASSED + 1)); green "pass  urdf_matches_frames"
+else
+  red "FAIL  urdf_matches_frames"; sed 's/^/      /' "$TMP/urdf.out" | head -5
+  FAILED=$((FAILED + 1))
+fi
+
+# Hand-written data files: XML comments, duplicate names, BT nodes that do not exist,
+# pad dimensions that disagree with the pose maths.
+if python3 tools/check_artifacts.py --quiet >"$TMP/artifacts.out" 2>&1; then
+  PASSED=$((PASSED + 1)); green "pass  artifact_checks"
+else
+  red "FAIL  artifact_checks"; python3 tools/check_artifacts.py 2>/dev/null | grep FAIL | head -10 | sed 's/^/      /'
+  FAILED=$((FAILED + 1))
+fi
+
 # Wiring: node name vs parameter-file key, launch executables, config paths, topic
 # closure, and the single owner of map->odom. This is the check that caught a real
 # double-broadcast of map->odom and two config keys that silently loaded nothing.

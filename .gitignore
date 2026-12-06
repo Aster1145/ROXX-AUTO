@@ -1,0 +1,52 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+coverage.xml
+.coverage
+htmlcov/
+
+# --- ROS 2 / colcon ---
+log/
+install/
+build/
+ros2_ws/log/
+ros2_ws/install/
+ros2_ws/build/
+COLCON_IGNORE
+
+# --- Rust ---
+target/
+ros2_ws/src/layer6_nav_planning/roxx_watchdog_rs/target/
+
+# --- Mission data (large, generated) ---
+*.bag
+*.db3
+*.mcap
+mission_bags/
+bags/
+ros2_ws/src/**/models/*.onnx
+ros2_ws/src/**/models/*.blob
+!labels.txt
+*.blob.md5
+
+# --- Generated mission artifacts ---
+docs/reports/*.png
+docs/reports/*.bag
+docs/reports/*.csv
+!docs/reports/.gitkeep
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+*.swp
+_blueprint.png

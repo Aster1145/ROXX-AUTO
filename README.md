@@ -14,6 +14,19 @@ This repository optimises the 460-point core first, then the three all-or-nothin
 
 ---
 
+## Hardware, in one table
+
+| | |
+|---|---|
+| **Airframe** | `roxx_x4` — 4S quad, 7 in props, full **prop guards** (Rule 8.30). Parts list sums to **1462 g** (`tools/check_bom.py`); the endurance plan is built around a 1.85 kg ceiling, and the BOM check fails if the list climbs past it |
+| **Flight controller** | ArduCopter on F7, EKF3 with `EK3_SRC` switched to **ExternalNav** |
+| **Companion** | **Raspberry Pi 5 (8 GB)**, ROS 2 Jazzy, DDS on the local link only |
+| **Perception** | **OAK-D Lite** (stereo + aligned depth + RGB + VPU for YOLOv6n), **RPLIDAR A1** 360° 2D, **IMX708** downward for landing, **VL53L1X** + **PMW3901** for height and ground velocity |
+| **World origin** | **ArUco (nested 6×6) at the exit == (0,0,0)**, so return-to-origin and the autonomous exit are the same manoeuvre |
+| **Safety** | Rust **watchdog + blackbox** in its own process, no ROS linked, SCHED_FIFO 88 on core 0 |
+
+---
+
 ## Read this before trusting any of it
 
 The offline mission predicts **600.0 / 600**, and that number is a *model*, not a flight.

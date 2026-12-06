@@ -167,6 +167,15 @@ fi
 
 echo
 echo "=== Offline mission prediction ========================================"
+# All-up weight is upstream of every endurance claim in the docs. The parts list is data;
+# this is the arithmetic that keeps the claim true after a motor swap.
+if "$PYTHON" tools/check_bom.py --quiet >"$TMP/bom.out" 2>&1; then
+  PASSED=$((PASSED + 1)); green "pass  bom_budget  ($(grep -oE '[0-9]+ g' "$TMP/bom.out" | head -1))"
+else
+  red "FAIL  bom_budget"; "$PYTHON" tools/check_bom.py 2>/dev/null | grep FAIL | head -6 | sed 's/^/      /'
+  FAILED=$((FAILED + 1))
+fi
+
 # The URDF is generated from the frame YAML; a stale one means the camera mount in the
 # transform tree disagrees with the camera mount every node uses, which moves every
 # survivor tag by the difference.

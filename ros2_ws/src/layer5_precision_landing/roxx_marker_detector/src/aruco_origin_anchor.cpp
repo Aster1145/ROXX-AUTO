@@ -42,6 +42,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "geometry_msgs/msg/pose_with_covariance_stamped.hpp"
 #include "geometry_msgs/msg/twist_stamped.hpp"
+#include "geometry_msgs/msg/pose.hpp"
 #include "std_msgs/msg/bool.hpp"
 #include "roxx_interfaces/msg/landing_target_pose.hpp"
 #include "roxx_interfaces/srv/set_origin_anchor.hpp"
@@ -116,6 +117,14 @@ private:
 
     // ---- gate 1: is this detection good enough to define the world? ----
     if (!msg->valid_for_origin_anchor) {
+      return;
+    }
+    if (!msg->header.frame_id.empty() && msg->header.frame_id != "odom") {
+      // The message exists to DEFINE map, so a map-frame pose here is circular. See
+      // LandingTargetPose.msg.
+      RCLCPP_ERROR_THROTTLE(get_logger(), *get_clock(), 5000,
+        "LandingTargetPose arrived in frame '%s'; expected 'odom'",
+        msg->header.frame_id.c_str());
       return;
     }
     if (msg->range_m > max_anchor_range_m_) {

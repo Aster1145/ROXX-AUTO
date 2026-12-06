@@ -1,0 +1,30 @@
+# ROXX AirMouse — nested ArUco landing pad.
+roxx_marker_detector:
+  ros__parameters:
+    outer_marker_id: 0          # DICT_6X6_250, 0.240 m
+    inner_marker_id: 1          # DICT_4X4_50,  0.100 m
+    outer_size_m: 0.240
+    inner_size_m: 0.100
+    marker_gap_m: 0.030
+
+    # MEASURE THE PRINT. A 2 % scale error is a 2 % range error on every pose and it is
+    # invisible until the scoring sheet comes back.
+    # outer_size_m: <put the caliper reading here>
+
+    # Landing needs the inner marker and 0.55: the drone has to be allowed to start
+    # descending while it still has altitude to correct in.
+    min_confidence_landing: 0.55
+
+    # Anchoring is irreversible for the mission: every cell and every tag derives from
+    # it, so a 5 cm error here is a 5 cm systematic error on all 240 survivor points.
+    min_confidence_anchor: 0.75
+    max_anchor_range_m: 3.0
+
+    # Mount, mirrored from the URDF. The TF chain is authoritative; these are only for
+    # the sanity log at startup.
+    camera_pitch_down_rad: 0.2618    # 15 deg
+    camera_forward_m: 0.100
+    camera_up_m: 0.030
+
+    base_frame: base_link
+    odom_frame: odom

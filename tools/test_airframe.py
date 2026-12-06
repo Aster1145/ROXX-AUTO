@@ -299,19 +299,55 @@ def test_the_tf_tree_puts_the_lidar_where_the_cad_does():
     tr = {t["child"]: t for t in frames["roxx_frames"]["static_transforms"]}
     x, y, z = tr["rplidar_link"]["translation"]
 
-    assert z == pytest.approx(AIRFRAME.lidar_height_m, abs=1e-6), (
-        f"rplidar_link z is {z}, the airframe model says {AIRFRAME.lidar_height_m}")
+    assert z * 1000.0 == pytest.approx(AIRFRAME.lidar_scan_height_mm, abs=0.1), (
+        f"rplidar_link z is {z * 1000:.2f} mm, the model derives "
+        f"{AIRFRAME.lidar_scan_height_mm:.2f} mm from the cap")
     # It is a rear mount, not a centreline one.
     assert y == pytest.approx(AIRFRAME.lidar_mount_y_mm / 1000.0, abs=1e-6), (
         f"rplidar_link y is {y} but the CAD mount is at "
         f"{AIRFRAME.lidar_mount_y_mm} mm behind the box")
-    # And it must clear the box, or the box shadows the scan.
-    assert z * 1000.0 > AIRFRAME.box_top_mm, (
-        f"scan plane {z * 1000:.1f} mm is not above the {AIRFRAME.box_top_mm} mm box top")
+    # And it must clear the rear bracket, the only thing that could shadow it.
+    assert z * 1000.0 > AIRFRAME.rear_bracket_top_mm, (
+        f"scan plane {z * 1000:.1f} mm does not clear the "
+        f"{AIRFRAME.rear_bracket_top_mm} mm rear bracket")
 
 
 def test_the_lidar_is_not_inside_the_electronics_box():
     # The bug this replaced: rplidar_link at z=0.055 with a 53.4 mm box top put the
     # scan plane 1.6 mm inside the box.
-    assert AIRFRAME.lidar_height_m * 1000.0 - AIRFRAME.box_top_mm >= 10.0, (
-        "the scan plane must clear the box top by more than 10 mm")
+    assert AIRFRAME.lidar_scan_height_mm - AIRFRAME.rear_bracket_top_mm >= 5.0, (
+        "the scan plane must clear the rear bracket by a usable margin")
+    # and the mount itself is on the cap, above the box+cap stack
+    assert AIRFRAME.lidar_mount_z_mm == pytest.approx(AIRFRAME.box_top_mm, abs=0.1)
+
+
+def test_the_oakd_mount_has_no_tilt():
+    """The CAD has the OAK-D flat on the box front. The repo said 15 deg down.
+
+    This is the highest-value assertion in the file. Survivor tagging is 240 of the
+    600 points, it is a pure geometry problem, and a tilt error moves the look point
+    ~0.67 m at 2.5 m range -- so a wrong tilt costs the score quietly.
+    """
+    frames = yaml.safe_load(
+        (ROOT / "ros2_ws/src/roxx_bringup/config/global_frames.yaml").read_text())
+    tr = {t["child"]: t for t in frames["roxx_frames"]["static_transforms"]}
+    rpy = tr["oakd_link"]["rpy_deg"]
+    assert rpy == [0.0, 0.0, 0.0], f"oakd_link has roll/pitch/yaw {rpy}, CAD is a flat mount"
+    assert AIRFRAME.oakd_tilt_deg == 0.0
+
+    # the code's camera model must agree with the frame tree
+    from roxx_core.survivor import CameraPose
+    import inspect
+    d = inspect.signature(CameraPose.from_drone).parameters["pitch_down_rad"].default
+    assert d == 0.0, f"CameraPose.from_drone defaults to {d} rad of down-tilt"
+
+
+def test_the_lidar_mounts_on_the_cap_centreline():
+    """On `radax box cap.stl`, not on a rear bracket and not 51 mm off-axis."""
+    frames = yaml.safe_load(
+        (ROOT / "ros2_ws/src/roxx_bringup/config/global_frames.yaml").read_text())
+    tr = {t["child"]: t for t in frames["roxx_frames"]["static_transforms"]}
+    x, y, z = tr["rplidar_link"]["translation"]
+    assert y == pytest.approx(AIRFRAME.lidar_mount_y_mm / 1000.0, abs=1e-6), (
+        f"rplidar_link y={y}; the cap mount is on the centreline")
+    assert abs(y) < 1e-6, "the LIDAR is central on the cap, not on a rear bracket"

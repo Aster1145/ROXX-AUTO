@@ -37,7 +37,7 @@ the mathematics closes. It is not a flight.
 | LIDAR filter + normalisation | 14 + 12 | yes | a real C1 at 10 Hz with a dirty window |
 | Scan matcher | 12 | yes | a corridor with a single flat wall (the degenerate case) is covered analytically in `observability_threshold`, not flown |
 | GTSAM anchor | 10 | yes | GTSAM itself is a stub-level integration here (see below) |
-| Grid extractor | — | via artifact/wiring checks | pass-through detection through a 1.0 m doorway at 0.75 m altitude is a *geometric* claim: 15° down-tilt, band 0.14 m at 1.4 m range |
+| Grid extractor | — | via artifact/wiring checks | pass-through detection through a 1.0 m doorway at 0.75 m altitude is a *geometric* claim: flat mount (0° tilt, per the CAD), band 0.14 m at 1.4 m range |
 | Survivor dedup | 22 | yes | a survivor behind furniture, seen once, from one angle |
 | Frontier + FUEL TSP | 11 | yes | corridor dead-ends that require backing out |
 | NBV (`observation_value`) | PASS | yes | real depth noise texture; uses the σ model from the OAK-D bench |

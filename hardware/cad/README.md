@@ -37,16 +37,35 @@ From `Drone V.4.stl`, millimetres, datum = the deck the ducts and box bolt to (C
 | Quantity | Value | Used by |
 |---|---|---|
 | Overall envelope | 300.97 × 300.99 | `Airframe.overall_mm`, Nav2 footprint |
-| Electronics box top | 53.4 above deck | LIDAR clearance check |
-| LIDAR mount | (0.0, +51.2) — rear, not centreline | `rplidar_link` |
-| LIDAR plate | 89.8 × 9.6 | identifies the mount |
-| Duct rim | +10 above deck (DUCT-1 spans CAD Z −3..+40) | occlussion check |
-| Duct bottom | −3 below deck | ground clearance |
+| Honeycomb box + cap top | 36.4 above deck | box height |
+| LIDAR mount | cap top 36.4, **centreline**, 42 mm bolt pattern | `rplidar_link` |
+| Rear bracket | 53.4 above deck, at Y +46.4..+56.0 | the only thing that can shadow the scan |
+| OAK-D seat | box front face at Y −48, **flat, no tilt** | `oakd_link` |
+| Duct rim | +10 above deck (DUCT-1 spans CAD Z −3..+40) | occlusion check |
 | Landing gear | to −108 below deck | ground clearance |
-| CAD overall height | 161.4 | sanity check on units |
 
 `Drone V.4.stl` measures **300.97 × 300.99 mm**, which independently confirms the stated
 300 × 300 mm envelope — the CAD agrees with the operator.
+
+### The stack, as-built
+
+```
+receiver (Q6A)  ->  honeycomb box  ->  cap (radax box cap.stl)  ->  LIDAR
+                     Z 30..64           Z 62..66.4 (58 x 94 x 4.4)
+                                         4 bolt holes at (+-21, +-21) = 42 mm pattern
+OAK-D Lite  ->  flat on the box FRONT face (Y = -48), no tilt
+```
+
+Two things were read wrong on the first pass and are worth recording:
+
+**"Rear mount at Y +51 mm."** The tallest structure in `Drone V.4.stl` is a **bracket at
+Y +46.4..+56.0 reaching Z 83.4** — 46–56 mm *behind* the centreline. It is not the LIDAR
+mount. The LIDAR mounts on the cap, on the centreline. Reading the max-Z band as the LIDAR
+put the frame 51 mm off-axis on the wrong part entirely.
+
+**"The box is 53.4 mm tall."** Same confusion: 53.4 is the *bracket*, not the box. The box
+plus cap stack is 36.4 mm. `measure_cad.py` now excludes the bracket band (Y ≥ +40)
+explicitly, so a naive max cannot reintroduce it.
 
 ## Known inferences
 

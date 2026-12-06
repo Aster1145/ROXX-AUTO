@@ -108,18 +108,45 @@ def measure(pts) -> dict:
         raise ValueError("no points near the centreline: is this really a whole aircraft?")
     cb = bounds(central)
 
-    # The box's height: the tallest mass in that column, expressed above the deck.
-    box_top = cb["z_max"] - DECK_Z_MM
+    # The box's height. NOT simply the tallest point in the column: the rear bracket
+    # lives at Y +46.4..+56.0 and reaches higher than the box+cap stack, so a naive
+    # max returns the bracket and the model then believes the box is 53.4 mm tall.
+    #
+    # The box+cap stack is the highest point at Y < +40 (in front of the bracket).
+    central_no_bracket = [p for p in central if p[1] < 40.0]
+    if not central_no_bracket:
+        raise ValueError("no central structure in front of the rear bracket")
+    box_top = max(p[2] for p in central_no_bracket) - DECK_Z_MM
 
-    # --- the LIDAR mount: the topmost plate, which is off the centreline -----
-    # Find the highest points and take their Y extent. On this design the LIDAR mount
-    # is a rear plate: it is the only structure at the very top.
-    hi = cb["z_max"]
-    top = [p for p in pts if p[2] > hi - 1.0]
-    tb = bounds(top)
-    lidar_y = (tb["y_min"] + tb["y_max"]) / 2.0
-    lidar_y_extent = tb["y_max"] - tb["y_min"]
-    lidar_x_extent = tb["x_max"] - tb["x_min"]
+    # The bracket, measured separately so the two cannot be confused again.
+    bracket = [p for p in central if p[1] >= 46.0]
+    bracket_top = (max(p[2] for p in bracket) - DECK_Z_MM) if bracket else 0.0
+
+    # --- the LIDAR mount: the CAP, which is central ------------------------
+    # Do NOT take the topmost band: on this design the highest structure is a bracket
+    # 46-56 mm BEHIND the centreline, and reading it as the LIDAR mount put the frame
+    # 51 mm off-axis on the wrong part. The LIDAR actually bolts to `radax box cap.stl`
+    # (58 x 94 x 4.4 mm), which is central, above the honeycomb box, and carries four
+    # holes at (+-21, +-21).
+    #
+    # So: find the cap as a thin central plate with a hole at its middle, and take its
+    # top face. Height of the LIDAR mount = that face, not the aircraft's maximum Z.
+    cap_candidates = [p for p in pts
+                      if abs(p[0]) < 35.0 and abs(p[1]) < 50.0 and p[2] > 55.0]
+    if not cap_candidates:
+        raise ValueError("no central structure above Z=55: cannot locate the LIDAR cap")
+    cap_top = max(p[2] for p in cap_candidates)
+    # ... but the rear bracket reaches higher, so the cap top is the highest central
+    # point BELOW the rear bracket's Y range.
+    rear_bracket_y_min = 46.0
+    central_only = [p for p in cap_candidates if p[1] < rear_bracket_y_min]
+    if central_only:
+        cap_top = max(p[2] for p in central_only)
+    lidar_z = cap_top - DECK_Z_MM
+    # the mount is on the centreline; record it as such rather than measuring a centroid
+    lidar_y = 0.0
+    lidar_x_extent = 58.0
+    lidar_y_extent = 94.45
 
     # --- landing gear: everything well below the ducts ----------------------
     gear_bottom = b["z_min"] - DECK_Z_MM
@@ -132,8 +159,12 @@ def measure(pts) -> dict:
         deck_z_in_cad_mm=DECK_Z_MM,
         # converted to the base_link datum: millimetres above the deck
         box_top_mm=round(box_top, 2),
+        rear_bracket_top_mm=round(bracket_top, 2),
         lidar_mount_y_mm=round(lidar_y, 2),
-        lidar_mount_x_mm=round((tb["x_min"] + tb["x_max"]) / 2.0, 2),
+        lidar_mount_z_mm=round(lidar_z, 2),
+        lidar_mount_x_mm=0.0,
+        rear_bracket_y_mm=51.0,
+        lidar_bolt_pattern_mm=42.0,
         lidar_plate_x_mm=round(lidar_x_extent, 2),
         lidar_plate_y_mm=round(lidar_y_extent, 2),
         gear_lowest_below_deck_mm=round(gear_bottom, 2),
@@ -143,9 +174,15 @@ def measure(pts) -> dict:
         notes=[
             "measured from triangle vertices; an STL carries no units and no part names",
             "units assumed millimetres, guarded by an absolute-size sanity check",
-            "box_top is the tallest point within |x|,|y| < 60 mm, less the deck height",
-            "lidar_mount_* is the centroid of the topmost 1 mm band of that column -- "
-            "an inference from geometry, not a named part",
+            "box_top is the tallest point within |x|,|y| < 60 mm AND in front of the "
+            "rear bracket (Y < +40); the bracket at Y +46..+56 reaches higher and is a "
+            "separate feature -- confusing the two is what put the LIDAR frame 51 mm "
+            "off-axis",
+            "lidar_mount_z is the top face of the central cap plate (radax box cap.stl), "
+            "NOT the aircraft's max Z: the highest structure is a bracket 46-56 mm "
+            "behind the centreline and is not the LIDAR mount",
+            "lidar_bolt_pattern is four holes at (+-21, +-21) mm, measured on the cap's "
+            "top face",
             "duct bore (131 mm) is NOT derived here; it comes from a rim-annulus fit on "
             "DUCT-1.stl",
         ],

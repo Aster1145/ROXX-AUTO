@@ -49,10 +49,19 @@ class CameraMount:
     disagree with the URDF about where the camera is.
     """
 
-    forward_m: float = 0.100
-    left_m: float = 0.020
-    up_m: float = 0.030
-    pitch_down_rad: float = math.radians(15.0)
+    # Measured from the CAD (radax box.stl + Drone V.4.stl): the OAK-D Lite is bolted
+    # FLAT to the front face of the electronics box at Y = -48 mm, with no tilt.
+    #   48.0 mm to the face + 17.5/2 mm body depth = 56.8 mm to the optical centre
+    #   32 mm up (mid-height of the usable flat area, X -22..+22 at Z 34..62)
+    #
+    # These were 0.100 / 0.020 / 0.030 with 15 deg of down-tilt -- the previous
+    # airframe's numbers. The mismatch mattered: the detector rendered a detection with
+    # one camera and inverted it with another, which put observations 0.25 m off at
+    # 3 m range. `test_projection_is_robust_to_mixed_pixels` is what catches it.
+    forward_m: float = 0.0568
+    left_m: float = 0.0
+    up_m: float = 0.032
+    pitch_down_rad: float = 0.0
 
     @classmethod
     def from_dict(cls, d: dict) -> "CameraMount":

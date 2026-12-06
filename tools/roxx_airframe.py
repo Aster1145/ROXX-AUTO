@@ -87,10 +87,43 @@ class Airframe:
     #
     # Datum: the deck that the ducts and the electronics box bolt to. All Z below is
     # relative to that deck, in millimetres.
-    box_top_mm: float = 53.4       # electronics box height above the deck
+    # The honeycomb box body ends at CAD Z 64; the cap (radax box cap.stl) tops out at
+    # CAD Z 66.4. So the box+cap stack is 36.4 mm above the deck. The 83.4 mm figure in
+    # radax box.stl is a BRACKET at the rear (Y +46.4..+56.0), a separate feature.
+    box_top_mm: float = 36.4
+    rear_bracket_top_mm: float = 53.4     # the only thing above the scan on the cap
+    rear_bracket_y_mm: float = 51.0
+
+    # Height of the C1's scan window above its own base plate. NOT from the CAD -- the
+    # LIDAR is not modelled. The C1 is 55.6 x 55.6 x 41.3 mm and the scan plane sits
+    # near the top of its optical assembly; 25 mm is an estimate. Replace it with a
+    # measurement and the occlusion check below becomes exact.
+    c1_scan_above_base_mm: float = 25.0
     box_footprint_mm: float = 91.0  # box width (X); it is 97.0 deep in Y
-    lidar_mount_x_mm: float = 0.0        # centreline
-    lidar_mount_y_mm: float = 51.2       # BEHIND the box, not above it
+
+    # The LIDAR does NOT sit on top of the honeycomb box and it is not on a rear
+    # bracket. It mounts on `radax box cap.stl`, a 58 x 94 x 4.4 mm plate that sits
+    # ABOVE the receiver, ON THE CENTRELINE, whose top face is 36.4 mm above the deck
+    # (CAD Z 66.4). The cap carries a central hole and four bolt holes at
+    # (+-21.0, +-21.0) -- a 42 x 42 mm pattern -- which is the LIDAR's mount.
+    #
+    # The 83.4 mm "top" of radax box.stl is NOT the box: it is a bracket at CAD
+    # Y +46.4..+56.0, i.e. 46-56 mm BEHIND the centreline. Reading it as the LIDAR
+    # mount put the frame 51 mm off in Y and on the wrong structure entirely.
+    lidar_mount_x_mm: float = 0.0
+    lidar_mount_y_mm: float = 0.0        # centreline, on the cap
+    lidar_mount_z_mm: float = 36.4       # cap top face, above the deck
+    lidar_bolt_pattern_mm: float = 42.0  # 4 holes at +-21.0 (1.65 in)
+
+    # The OAK-D is bolted to the FLAT FRONT of the box and is NOT tilted.
+    # CAD: the box front face is at Y = -48.0 (which is 48 mm forward of the centre in
+    # base_link terms), with usable flat area X -22..+22 at Z 34..62.
+    oakd_mount_x_mm: float = 0.0
+    oakd_mount_z_mm: float = 20.0        # vertical centre of that flat area, above deck
+    box_front_mm: float = 48.0           # box front face, forward of centre
+    oakd_depth_mm: float = 17.5          # OAK-D Lite body depth
+    oakd_tilt_deg: float = 0.0           # flat: the CAD has no tilt
+
     # DUCT-1.stl spans CAD Z -3..+40; the deck the box bolts to is CAD Z +30. So the
     # rims stand 10 mm PROUD of the deck, not level with it.
     duct_rim_above_deck_mm: float = 10.0
@@ -196,6 +229,15 @@ class Airframe:
 
     # --- derived: consumers ------------------------------------------------
     @property
+    def lidar_scan_height_mm(self) -> float:
+        """Scan-plane height above the deck, derived from the mount rather than typed.
+
+        Cap top (36.4) + the C1's scan window above its base. Deriving it means the
+        number moves if the cap or the sensor changes, instead of silently disagreeing.
+        """
+        return self.lidar_mount_z_mm + self.c1_scan_above_base_mm
+
+    @property
     def half_extent_m(self) -> float:
         """Half-width of the aircraft in plan view.
 
@@ -281,13 +323,21 @@ class Airframe:
                 f"1 mm will not survive a landing on the duct, even at this scale", False))
 
         # --- the LIDAR must see over its own aircraft ---
-        # The LIDAR sits on a rear mount behind a 53.4 mm box. If the scan plane is not
-        # above the box top, the box shadows a forward wedge of every scan, and that
-        # wedge rotates with the aircraft -- which looks exactly like a rotating map.
-        scan_mm = self.lidar_height_m * 1000.0
+        # The LIDAR sits on the cap, centrally, above the honeycomb box. The scan plane
+        # has to clear the box top or the box shadows a forward wedge of every scan --
+        # and that wedge rotates with the aircraft, which reads as a rotating map.
+        scan_mm = self.lidar_scan_height_mm
+        if scan_mm <= self.rear_bracket_top_mm:
+            behind = self.rear_bracket_y_mm
+            out.append((
+                f"LIDAR scan plane at {scan_mm:.1f} mm does not clear the rear bracket "
+                f"({self.rear_bracket_top_mm:.1f} mm above the deck, at Y +{behind:.0f} mm"
+                f"): it shadows a rear wedge of every scan, and the wedge rotates with "
+                f"the aircraft. Needs the scan plane above "
+                f"{self.rear_bracket_top_mm:.1f} mm", False))
         if scan_mm <= self.box_top_mm:
             out.append((
-                f"LIDAR scan plane at {scan_mm:.1f} mm is not above the electronics box "
+                f"LIDAR scan plane at {scan_mm:.1f} mm is not above the honeycomb box "
                 f"({self.box_top_mm:.1f} mm): the box shadows a forward wedge of every "
                 f"scan, and the wedge rotates with the aircraft", True))
         elif scan_mm < self.box_top_mm + 10.0:
@@ -340,7 +390,7 @@ AIRFRAME = Airframe(
     # the deck is Z +30, so the plate spans 40.1..53.4 mm above the deck and the C1's
     # scan plane sits ~75 mm up (plate top + the C1's housing to its optical centre).
     # Above the 53.4 mm box top by ~22 mm: enough to see over the box.
-    lidar_height_m=0.075,
+    lidar_height_m=0.0614,
 )
 
 
@@ -363,9 +413,13 @@ def geometry_report() -> str:
         f"bore gap between ducts  {a.duct_clearance_between_mm:8.1f} mm",
         f"est. thrust loss        {a.tip_gap_thrust_loss * 100:7.0f} %  (interpolated)",
         f"electronics box top     {a.box_top_mm:8.1f} mm  (above the deck)",
-        f"LIDAR scan plane       {a.lidar_height_m * 1000.0:8.1f} mm  "
-        f"({a.lidar_height_m * 1000.0 - a.box_top_mm:+.1f} mm vs box top)",
-        f"LIDAR mount            (0.0, {a.lidar_mount_y_mm:.1f}) mm  rear of the box",
+        f"LIDAR scan plane       {a.lidar_scan_height_mm:8.1f} mm  "
+        f"(cap + {a.c1_scan_above_base_mm:.0f} mm C1, estimated)",
+        f"rear bracket top       {a.rear_bracket_top_mm:8.1f} mm  "
+        f"({a.lidar_scan_height_mm - a.rear_bracket_top_mm:+.1f} mm vs scan)",
+        f"LIDAR mount            cap top {a.lidar_mount_z_mm:.1f} mm above deck, "
+        f"centreline, {a.lidar_bolt_pattern_mm:.0f} mm bolt pattern",
+        f"OAK-D mount            {a.box_front_mm:.1f} mm fwd, tilt {a.oakd_tilt_deg:.0f} deg",
         f"half extent             {a.half_extent_m * 1000.0:8.1f} mm",
         f"self-filter radius      {a.self_filter_radius_m * 1000.0:8.1f} mm",
     ]

@@ -2,7 +2,8 @@
 
 The airframe is designed in the Google Drive folder **NIDAR Drone** (22 files: individual
 `DUCT-1..4.stl`, `ARM-1..4.dxf`, `Base plate.dxf`, `Top plate.dxf`, `radax box.stl`,
-`Landing*.stl`, and the complete `Drone V.4.stl`).
+`Landing*.stl`, the complete `Drone V.4.stl`, and **`Final Drone Assembly.stl`** — the same
+airframe with the OAK-D Lite and the RPLIDAR C1 modelled in place).
 
 **The meshes are not in this repository.** They are binary, they do not diff, and every
 clone would carry them forever — the same reason flight bags are excluded. `.gitignore`
@@ -11,12 +12,16 @@ covers them under `hardware/cad/*.stl` etc.
 ## What *is* tracked
 
 `measurements.json` — the handful of numbers the TF tree depends on, extracted from
-`Drone V.4.stl` by `tools/measure_cad.py`. `tools/test_airframe.py` asserts that
+`Final Drone Assembly.stl` by `tools/measure_cad.py`. `tools/test_airframe.py` asserts that
 `global_frames.yaml` still agrees with it.
 
 ```
-tools/measure_cad.py ~/Downloads/"Drone V.4.stl" --write
+tools/measure_cad.py ~/Downloads/"Final Drone Assembly.stl" --write
 ```
+
+Run it against `Drone V.4.stl` too: that file has no sensors on it, so it exercises the
+structure-only path and is the check that the sensor-detection step has not started
+hallucinating cameras. It still reports 36.4 / 53.4 unchanged.
 
 ## Why the numbers are tracked but the mesh is not
 

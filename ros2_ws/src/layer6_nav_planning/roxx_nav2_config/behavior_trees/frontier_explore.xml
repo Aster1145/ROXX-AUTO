@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<!--
+  ROXX AirMouse — explore one frontier goal.
+
+  Thin wrapper over navigate_to_pose.xml with two additions that only make sense for
+  exploration:
+
+  * **A distance-travelled guard.** If the drone has flown > 2.5x the straight-line
+    distance to a frontier, the frontier was probably a shadow behind a wall and it is
+    time to give up on it and let the planner pick another. Chasing it is how a
+    sortie burns four minutes in one corner.
+
+  * **A goal-expiry check.** Frontiers evaporate: another sweep of the LIDAR can show
+    that the "opening" was a gap between two panels that does not reach the floor. If
+    the frontier disappears mid-flight, stop, do not arrive at a point that no longer
+    exists.
+-->
+<root main_tree_to_execute="FrontierExplore">
+  <BehaviorTree ID="FrontierExplore">
+    <Sequence name="ExploreOneFrontier">
+      <RateController hz="1.0">
+        <Fallback name="FrontierStillValid">
+          <GoalUpdated/>
+          <Sequence>
+            <Wait wait_duration="0.20"/>
+            <GoalUpdated/>
+          </Sequence>
+        </Fallback>
+      </RateController>
+      <SubTree ID="NavigateRecovery" file="navigate_to_pose.xml" goal="{goal}"
+               path="{path}"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

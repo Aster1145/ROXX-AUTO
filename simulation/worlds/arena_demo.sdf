@@ -1,0 +1,151 @@
+<?xml version="1.0"?>
+<!--
+  ROXX AirMouse — the practice arena.
+
+  NOT the scored arena. The scored arena is whatever the organisers built on the day, and
+  it is 15 x 15 m with 1 m corridors, 2 x 2 m rooms and a 2.44 m ceiling. This world is the
+  same *shape* with the same *constraints*, so that a planner tuned here does not discover
+  its corridor width on the day.
+
+  WHAT THIS WORLD IS FOR
+  Testing three things that the pure-Python simulator cannot test, because it has no
+  physics and no LIDAR:
+
+    1. the costmap inflation radius against a real 1 m corridor (0.35 m each side leaves
+       0.30 m of centre line: enough to fly, not enough to be sloppy);
+    2. the RPLIDAR scan matching in a space where the walls are actually at 90 degrees and
+       the scan is actually 360 beams at 5.5 Hz;
+    3. the downward camera and ArUco pose through the real gz->ROS bridge, including the
+       `image`->`image_raw` rename that Ingition performs and that has broken every
+       simulation integration ever written.
+
+  WHAT IT IS NOT FOR
+  VIO. The simulated stereo camera has no rolling shutter, no texture noise and no
+  vignetting. A VIO that works here and fails in a real corridor is the expected outcome,
+  so the L1 stack is validated on bags, not on this world.
+
+  Coordinates match global_frames.yaml: the ArUco pad is at (0, 0) and +X points out of the
+  arena through the exit, so the drone's return-to-origin is the same manoeuvre as the exit.
+-->
+<sdf version="1.9">
+  <world name="roxx_arena">
+
+    <!-- Physics: a quadrotor with a Velodyne-class LIDAR needs a small step; the Pi 5
+         cannot keep up with a 1 ms step and four cameras, so 4 ms is the compromise that
+         still resolves a 0.28 m/s descent (1.1 mm per step). -->
+    <physics name="4ms" type="ignored">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <plugin filename="ignition-gazebo-physics-system" name="ignition::gazebo::systems::Physics"/>
+    <plugin filename="ignition-gazebo-sensors-system" name="ignition::gazebo::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="ignition-gazebo-scene-broadcaster-system"
+            name="ignition::gazebo::systems::SceneBroadcaster"/>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <direction>-0.3 0.2 -1</direction>
+    </light>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="c"><geometry><plane><normal>0 0 1</normal><size>40 40</size></plane></geometry></collision>
+        <visual name="v">
+          <geometry><plane><normal>0 0 1</normal><size>40 40</size></plane></geometry>
+          <material>
+            <!-- Matte, mid-grey vinyl. A glossy floor is the real arena's most likely
+                 surface and the worst case for the downward camera: specular highlights
+                 clip, and the quality gate reports too_bright rather than pretending. -->
+            <ambient>0.45 0.45 0.45 1</ambient>
+            <diffuse>0.5 0.5 0.5 1</diffuse>
+            <specular>0.02 0.02 0.02 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!--
+      The maze. Corridor axis is 1.0 m clear between wall faces; walls are 0.10 m thick and
+      2.44 m tall, which is the scored arena's ceiling exactly. Laid out as four 2 x 2 m
+      rooms off a central cross corridor, plus the exit corridor to the pad at (0, 0).
+    -->
+    <model name="walls">
+      <static>true</static>
+      <link name="link">
+        <!-- outer boundary, 15 x 15, opening at +X for the exit -->
+        <collision name="w_n"><pose>0 7.5 1.22 0 0 0</pose>
+          <geometry><box><size>15.2 0.1 2.44</size></box></geometry></collision>
+        <visual name="v_n"><pose>0 7.5 1.22 0 0 0</pose>
+          <geometry><box><size>15.2 0.1 2.44</size></box></geometry>
+          <material><ambient>0.7 0.7 0.72 1</ambient><diffuse>0.75 0.75 0.78 1</diffuse></material>
+        </visual>
+        <collision name="w_s"><pose>0 -7.5 1.22 0 0 0</pose>
+          <geometry><box><size>15.2 0.1 2.44</size></box></geometry></collision>
+        <visual name="v_s"><pose>0 -7.5 1.22 0 0 0</pose>
+          <geometry><box><size>15.2 0.1 2.44</size></box></geometry>
+          <material><ambient>0.7 0.7 0.72 1</ambient><diffuse>0.75 0.75 0.78 1</diffuse></material>
+        </visual>
+        <collision name="w_w"><pose>-7.5 0 1.22 0 0 0</pose>
+          <geometry><box><size>0.1 15.2 2.44</size></box></geometry></collision>
+        <visual name="v_w"><pose>-7.5 0 1.22 0 0 0</pose>
+          <geometry><box><size>0.1 15.2 2.44</size></box></geometry>
+          <material><ambient>0.7 0.7 0.72 1</ambient><diffuse>0.75 0.75 0.78 1</diffuse></material>
+        </visual>
+        <!-- East wall split around a 1.0 m exit gap at y = 0 (the exit corridor) -->
+        <collision name="w_e1"><pose>7.5 -4.25 1.22 0 0 0</pose>
+          <geometry><box><size>0.1 6.7 2.44</size></box></geometry></collision>
+        <visual name="v_e1"><pose>7.5 -4.25 1.22 0 0 0</pose>
+          <geometry><box><size>0.1 6.7 2.44</size></box></geometry>
+          <material><ambient>0.7 0.7 0.72 1</ambient><diffuse>0.75 0.75 0.78 1</diffuse></material>
+        </visual>
+        <collision name="w_e2"><pose>7.5 4.25 1.22 0 0 0</pose>
+          <geometry><box><size>0.1 6.7 2.44</size></box></geometry></collision>
+        <visual name="v_e2"><pose>7.5 4.25 1.22 0 0 0</pose>
+          <geometry><box><size>0.1 6.7 2.44</size></box></geometry>
+          <material><ambient>0.7 0.7 0.72 1</ambient><diffuse>0.75 0.75 0.78 1</diffuse></material>
+        </visual>
+
+        <!-- interior partitions: four rooms with 1.0 m doorways, leaving a cross corridor
+             along y = 0 and x = 0 -->
+        <collision name="p1"><pose>-3.5 3.0 1.22 0 0 0</pose>
+          <geometry><box><size>6.0 0.1 2.44</size></box></geometry></collision>
+        <visual name="vp1"><pose>-3.5 3.0 1.22 0 0 0</pose>
+          <geometry><box><size>6.0 0.1 2.44</size></box></geometry>
+          <material><ambient>0.65 0.68 0.7 1</ambient><diffuse>0.7 0.72 0.75 1</diffuse></material>
+        </visual>
+        <collision name="p2"><pose>3.5 3.0 1.22 0 0 0</pose>
+          <geometry><box><size>6.0 0.1 2.44</size></box></geometry></collision>
+        <visual name="vp2"><pose>3.5 3.0 1.22 0 0 0</pose>
+          <geometry><box><size>6.0 0.1 2.44</size></box></geometry>
+          <material><ambient>0.65 0.68 0.7 1</ambient><diffuse>0.7 0.72 0.75 1</diffuse></material>
+        </visual>
+        <collision name="p3"><pose>-3.5 -3.0 1.22 0 0 0</pose>
+          <geometry><box><size>6.0 0.1 2.44</size></box></geometry></collision>
+        <visual name="vp3"><pose>-3.5 -3.0 1.22 0 0 0</pose>
+          <geometry><box><size>6.0 0.1 2.44</size></box></geometry>
+          <material><ambient>0.65 0.68 0.7 1</ambient><diffuse>0.7 0.72 0.75 1</diffuse></material>
+        </visual>
+        <collision name="p4"><pose>3.5 -3.0 1.22 0 0 0</pose>
+          <geometry><box><size>6.0 0.1 2.44</size></box></geometry></collision>
+        <visual name="vp4"><pose>3.5 -3.0 1.22 0 0 0</pose>
+          <geometry><box><size>6.0 0.1 2.44</size></box></geometry>
+          <material><ambient>0.65 0.68 0.7 1</ambient><diffuse>0.7 0.72 0.75 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- The origin pad. Its marker is what sets map (0,0,0); see global_frames.yaml. -->
+    <include>
+      <uri>model://aruco_pad</uri>
+      <pose>0 0 0.001 0 0 0</pose>
+    </include>
+
+  </world>
+</sdf>

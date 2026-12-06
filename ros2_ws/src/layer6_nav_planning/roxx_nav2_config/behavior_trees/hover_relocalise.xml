@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<!--
+  ROXX AirMouse — hover and re-localise.
+
+  Selected when localisation trust drops during exploration. The alternatives are all
+  worse:
+
+  * keep exploring on a bad pose — the map deforms and every tag placed in the next
+    30 s is in the wrong cell;
+  * fly home on a bad pose — the return leg is exactly where a bad pose is most
+    expensive, because arriving 1 m off the marker means the "exit" is a wall;
+  * land immediately — gives up a sortie that is probably recoverable.
+
+  So: stop, look around slowly (a 0.5 rad/s sweep gives the VIO new features from
+  every direction and the LIDAR a fresh 360 deg scan), and let the EKF re-trust. The
+  mission manager bounds this by the exploration clock, so a drone that never
+  re-trusts still goes home in time.
+-->
+<root main_tree_to_execute="HoverRelocalise">
+  <BehaviorTree ID="HoverRelocalise">
+    <Sequence name="HoverAndRelocalise">
+      <!-- Stop first: the mission manager cancels the Nav2 goal, then a hover is a
+           zero-velocity command. Spin and BackUp are real Nav2 behaviours and are
+           safe at 0.75 m AGL in a 1 m corridor because both are bounded below. -->
+      <RoundRobin name="RelocalisationManoeuvres">
+        <Wait wait_duration="2.0"/>
+        <Spin spin_dist="1.57"/>
+        <BackUp backup_dist="0.20" backup_speed="0.08"/>
+      </RoundRobin>
+    </Sequence>
+  </BehaviorTree>
+</root>

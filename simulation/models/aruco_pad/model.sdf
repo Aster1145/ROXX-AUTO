@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<!--
+  The origin pad: 0.61 m square (2 ft), with the nested ArUco that sets map (0,0,0).
+
+  The dimensions are not decorative. roxx_marker_detector's nested-pad convention is a
+  6x6 marker of id 0 at 0.240 m outer and a 4x4 marker of id 1 at 0.100 m outer, separated
+  by a 0.030 m gap, on a 0.300 m sheet. The pose maths reads the OUTER marker for range and
+  the INNER marker for the close-in landing fix, and it assumes both are on the same plane.
+  A simulation model whose markers are a different size would silently mis-scale every
+  pose this world produces.
+
+  Deliberately matte: the scored pad is printed on paper, and a glossy model would flatter
+  the downward-camera quality gate with reflections the real arena does not produce.
+-->
+<sdf version="1.9">
+  <model name="aruco_pad">
+    <static>true</static>
+    <link name="link">
+      <!-- the pad board -->
+      <collision name="pad_c"><pose>0 0 0.004 0 0 0</pose>
+        <geometry><box><size>0.61 0.61 0.008</size></box></geometry></collision>
+      <visual name="pad_v"><pose>0 0 0.004 0 0 0</pose>
+        <geometry><box><size>0.61 0.61 0.008</size></box></geometry>
+        <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse>
+                  <specular>0.01 0.01 0.01 1</specular></material>
+      </visual>
+
+      <!-- the printed sheet: white, 0.300 m, centred -->
+      <visual name="sheet"><pose>0 0 0.0085 0 0 0</pose>
+        <geometry><box><size>0.300 0.300 0.001</size></box></geometry>
+        <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.98 0.98 0.98 1</diffuse></material>
+      </visual>
+
+      <!--
+        The two markers, as black plates on the sheet. In simulation the ArUco *pattern* is
+        not rendered (that needs the texture in mcube/ar_tag and a generator); what matters
+        for the geometry is the plate size and position, which is what the pose estimator
+        measures. tests/test_marker_dimensions.py checks these numbers against the real
+        printed sheet in hardware/ and against marker_pose's compile-time constants.
+      -->
+      <visual name="marker_6x6"><pose>0 0 0.0092 0 0 0</pose>
+        <geometry><box><size>0.240 0.240 0.0004</size></box></geometry>
+        <material><ambient>0.02 0.02 0.02 1</ambient><diffuse>0.03 0.03 0.03 1</diffuse></material>
+      </visual>
+      <visual name="marker_4x4"><pose>0 0 0.0096 0 0 0</pose>
+        <geometry><box><size>0.100 0.100 0.0004</size></box></geometry>
+        <material><ambient>0.02 0.02 0.02 1</ambient><diffuse>0.03 0.03 0.03 1</diffuse></material>
+      </visual>
+    </link>
+  </model>
+</sdf>

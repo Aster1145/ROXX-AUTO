@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roxx-core"
+version = "0.9.0"
+description = "ROXX NIDAR AirMouse mission kernel: grid mapping, survivor localisation, scoring"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "ROXX Team" }]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "numpy>=1.24"]
+
+[tool.setuptools.packages.find]
+include = ["roxx_core*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>roxx_state_fusion</name>
+  <version>0.9.0</version>
+  <description>
+    Planar state fusion: a 3-DoF error-state EKF with per-source health gating
+    (roxx_state_fusion/health_gated_ekf.cpp), the IMU bridge that republishes
+    ArduCopter EKF3 data in REP-103, and the health telemetry aggregator.
+  </description>
+  <maintainer email="roxx@nidar.local">ROXX Team</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rclcpp</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>roxx_interfaces</depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

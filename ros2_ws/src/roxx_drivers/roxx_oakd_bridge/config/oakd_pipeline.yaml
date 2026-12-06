@@ -1,0 +1,44 @@
+# ROXX AirMouse — depthai pipeline for the OAK-D Lite.
+#
+# Loaded by depthai_ros_driver. The two decisions worth explaining:
+#
+# 1. **640x480 on BOTH RGB and mono.** The detector runs at 640x480 (fx = 440 px, see
+#    survivor_detector.yaml) and the depth must share those intrinsics. Asking for
+#    1080p RGB and aligning 480p depth to it requires an on-VPU upscale whose
+#    interpolation shifts edges by up to half a pixel -- 3 mm at 3 m, and visible as a
+#    steady bias in the landing descent. Requesting 480p on both means the alignment is
+#    a straight copy of intrinsics with nothing between them.
+#
+# 2. **Extended disparity OFF, LR-check ON.** Extended disparity roughly doubles the
+#    usable range (it widens the search window past 95 px), which sounds free and is
+#    not: it doubles the number of ambiguous matches, and the ambiguity shows up
+#    exactly on the textureless surfaces where we already have no confidence. With the
+#    5 m cap in the bridge, extended disparity buys nothing.
+/oak:
+  ros__parameters:
+    camera:
+      i_pipeline_type: RGBD
+      i_nn_type: none              # the NN runs host-side; see models/README.md
+      i_enable_imu: false          # the flight IMU is the EKF's source, not the OAK's
+
+    rgb:
+      i_resolution: "480P"         # 640x480, matching fx = 440 px
+      i_fps: 15.0
+      i_publish_topic: true
+
+    stereo:
+      i_resolution: "480P"         # 640x480, same as RGB so alignment is intrinsic-only
+      i_fps: 15.0
+      i_subpixel: true             # subpixel refinement: 0.25 px, i.e. the table above
+      i_extended_disparity: false
+      i_left_right_check: true
+      i_lr_check_threshold: 3
+      i_depth_filter_size: 5       # median filter on the depth map (odd, 5 = ~5 px)
+
+    # Depth must be aligned to RGB on the VPU; see oakd_bridge_node.cpp.
+    i_depth_align: "RGB"
+
+    # 15 Hz, not 30: at 0.45 m/s the drone moves 3 cm between frames at 15 Hz, which is
+    # a third of the smallest thing worth detecting. 30 Hz doubles the USB bandwidth
+    # and the VPU thermal load for no accuracy.
+    i_max_q_size: 2

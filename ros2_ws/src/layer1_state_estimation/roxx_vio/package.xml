@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>roxx_vio</name>
+  <version>0.9.0</version>
+  <description>
+    Stereo visual-inertial odometry for the OAK-D Lite. Publishes /roxx/odom/vio
+    with a feature-support-derived covariance, and the
+    IMU-aided feature prediction front-end (roxx_vio/imu_feature_prediction.hpp)
+    that keeps KLT tracks alive through fast yaw in 1 m corridors.
+  </description>
+  <maintainer email="roxx@nidar.local">ROXX Team</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>tf2_geometry_msgs</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

@@ -1,0 +1,35 @@
+# Search for the nested ArUco, align over it, descend and confirm touchdown.
+# Implemented by roxx_landing_ctrl/landing_sm_node.py (L5), which drives the
+# ArduCopter GUIDED velocity setpoints directly -- Nav2 is not involved in the
+# last metre.
+
+# --- Goal -----------------------------------------------------------------
+# Where to start searching, "map" frame. Normally (0,0,0): the marker is the
+# origin anchor, so the drone already knows where it is.
+geometry_msgs/Point search_center
+float32 search_radius_m
+float32 search_altitude_m
+float32 descend_altitude_m       # final descent target before disarm
+
+# Abort the whole attempt (and let the mission manager retry / RTL) if no marker
+# is acquired within this window.
+float32 timeout_s
+
+# Accept an inner-marker-only match. Safer (smaller marker resolves better at low
+# altitude) but needs a lower confidence floor.
+bool allow_inner_only
+---
+# --- Result ---------------------------------------------------------------
+bool success
+string termination_reason        # "landed" | "no_marker" | "timeout" | "abort" | "unsafe"
+float32 final_offset_m           # horizontal distance from marker centre at touchdown
+float32 touchdown_altitude_m
+uint16 marker_id
+---
+# --- Feedback -------------------------------------------------------------
+string phase                     # "SEARCH" | "ALIGN" | "DESCEND" | "TOUCHDOWN"
+float32 range_m
+float32 bearing_rad
+float32 altitude_m
+float32 offset_m
+float32 confidence

@@ -1,0 +1,49 @@
+# roxx_survivor_detector
+#
+# The parameters here are the ones that decide the 240-point survivor score. Each is
+# annotated with what happens if it is wrong, because these were all wrong at some
+# point during development.
+
+survivor_detector:
+  ros__parameters:
+    # --- detector ---------------------------------------------------------
+    min_confidence: 0.40        # below this, false positives consume tag slots
+    target_survivors: 6         # rulebook cap; a 7th tag can only displace a real one
+    model_path: yolov6n_survivor_shaves6.blob
+    input_size: 640
+
+    # --- geometry ---------------------------------------------------------
+    grid_cell_m: 1.0
+    grid_width: 15
+    grid_height: 15
+    grid_origin_x: -0.5         # ArUco at (0,0) is the centre of cell A01
+    grid_origin_y: -0.5
+
+    # Camera mount. MUST match roxx_bringup/config/global_frames.yaml; the launch
+    # file overrides these from that file. A 100 mm forward error is half a grid cell
+    # at 3 m range, which is the difference between 40 marks and 0 per survivor.
+    mount_forward_m: 0.100
+    mount_left_m: 0.020
+    mount_pitch_down_deg: 15.0
+
+    # Mission altitude. The projection needs it to place the floor point; a 20 cm
+    # error here shifts every tag by ~40 cm at 3 m.
+    altitude_m: 0.75
+
+    # --- depth acceptance -------------------------------------------------
+    # Below 0.4 m the OAK-D Lite disparity is out of range; beyond 5 m the stereo
+    # error exceeds a tenth of a cell (19 cm at 5 m, see oakd_camera_params.py).
+    min_range_m: 0.40
+    max_range_m: 5.00
+    image_border_px: 6          # reject boxes touching the frame edge
+
+    # --- deduplication ----------------------------------------------------
+    # 0.85 m nms radius: adjacent 1 m cells allow two survivors ~1.0 m apart, while
+    # one person seen from four viewpoints scatters ~0.5 m.
+    nms_radius_m: 0.85
+    merge_radius_m: 0.60
+    min_observations: 2         # one frame is a false positive, not a survivor
+
+    # --- safety interlocks ------------------------------------------------
+    require_localisation_trust: true   # never tag from an untrusted pose
+    wall_blocked_merge: true           # never merge across a wall

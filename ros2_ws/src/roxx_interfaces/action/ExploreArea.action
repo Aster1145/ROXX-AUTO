@@ -1,0 +1,38 @@
+# Explore the indoor arena until the goal conditions are met.
+#
+# Goal is sent by roxx_mission_manager. The server (roxx_frontier_planner /
+# roxx_nbv_3d) returns Succeeded when coverage or survivor count targets are met,
+# and Aborted on safety or on "no reachable frontier left".
+
+# --- Goal -----------------------------------------------------------------
+# Stop when this many survivors have been confirmed (scoring caps at 6).
+uint8 target_survivors
+
+# Stop when this fraction of the reachable arena footprint is mapped.
+float32 target_coverage_pct
+
+# Hard wall-clock limit; the explorer must return control before this so the
+# return + landing reserve is preserved.
+float32 time_budget_s
+
+# Bound the search to the mission geofence, metres from the map origin.
+float32 geofence_radius_m
+
+# If true, ignore Nav2 and fly the reactive corridor policy only (used by the
+# "recovery_corridor.xml" behaviour when the costmap is degraded).
+bool reactive_only
+
+# --- Result ---------------------------------------------------------------
+bool success
+uint8 survivors_found
+float32 coverage_pct
+float32 elapsed_s
+string termination_reason     # "survivors_complete" | "coverage" | "time" | "no_frontier" | "abort"
+---
+# --- Feedback -------------------------------------------------------------
+geometry_msgs/Point current_target
+string current_goal_kind      # "frontier" | "revisit_survivor" | "home"
+float32 coverage_pct
+uint8 survivors_found
+float32 elapsed_s
+float32 path_remaining_m

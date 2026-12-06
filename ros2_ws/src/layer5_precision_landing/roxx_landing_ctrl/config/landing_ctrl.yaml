@@ -1,0 +1,29 @@
+# ROXX AirMouse — precision landing.
+#
+# The pad is 0.61 m across; the airframe is 0.33 m. Landing within 0.135 m of centre
+# keeps every prop over the pad. These numbers are chosen so that is achievable from a
+# 0.55 m hover with a single correction.
+roxx_landing_ctrl:
+  ros__parameters:
+    start_height_m: 0.90
+    near_ground_height_m: 0.45      # below this, corrections are limited
+    commit_height_m: 0.18           # below this, stop correcting and settle
+    touchdown_height_m: 0.05
+
+    # Fast while high, slow near the ground: a 20 cm lateral jump at 0.2 m produces
+    # ground-effect bounce, and a drone that lands, drifts and lands again is a penalty.
+    descent_rate_high_m_s: 0.28
+    descent_rate_low_m_s: 0.12
+
+    # Hold altitude until within 0.22 m: descending while chasing clips the pad frame.
+    align_tolerance_m: 0.22
+    # ... but a 10 cm miss beats a timeout, which loses all 50 points.
+    align_timeout_s: 8.0
+
+    kp_pixel: 0.9
+    kp_bearing: 1.2
+    max_yaw_rate: 0.5
+
+    # Below this the detector's PnP pose is not trustworthy enough to close the loop.
+    min_marker_confidence: 0.55
+    landing_start_height_m: 0.55

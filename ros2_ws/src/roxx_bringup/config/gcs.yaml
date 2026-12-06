@@ -1,0 +1,40 @@
+# ROXX AirMouse — the operator's view.
+#
+# Phase 4D awards 50 points for "the grid and survivor tags are visible on the GCS", and
+# those 50 are all-or-nothing: a GCS that shows the map but not the tags scores nothing.
+# That is why the reporter republishes every tag at 1 Hz and why this bridge subscribes
+# with a transient-local QoS (so a GCS that connects late still sees the whole set).
+#
+# Brief 4 forbids waypoint adjustment and localisation correction during a scored run.
+# The allowlist below is how that is enforced: the bridge only *subscribes* to these
+# topics and exposes no service that changes anything. It is not a promise, it is an
+# interface with no write path.
+gcs_bridge:
+  ros__parameters:
+    http_port: 8080
+    bind_address: 0.0.0.0
+    refresh_hz: 5.0
+
+    allowed_topics:
+      # the scored grid, latched, at 2 Hz
+      - /roxx/map/grid
+      # every survivor, with its grid reference; latched + 1 Hz republish
+      - /roxx/survivor/tagged
+      - /roxx/survivors/count
+      # mission state and why it ended
+      - /roxx/mission/phase
+      - /roxx/mission/exit_reason
+      - /roxx/mission/status
+      # pose and health, for the operator's situational awareness
+      - /roxx/localisation/pose
+      - /roxx/altitude/fused
+      - /roxx/watchdog/decision
+      - /roxx/exploration/frontier_count
+      # a low-rate camera thumbnail; never the full stream (it would saturate the link)
+      - /oak/rgb/image_raw/compressed
+
+    # Anything not on the list above is refused, and the refusal is logged loudly. A
+    # silently-ignored subscribe request is how an operator ends up staring at an empty
+    # panel and concluding the drone is broken.
+    strict_allowlist: true
+    log_refusals: true

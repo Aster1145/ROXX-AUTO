@@ -1,0 +1,42 @@
+# ROXX AirMouse — OAK-D Lite and the depth gate.
+#
+# The single number that matters is max_range_m. Stereo range uncertainty goes as Z^2:
+#
+#   Z=1 m -> 0.8 cm      Z=3 m -> 6.8 cm      Z=5 m -> 19 cm      Z=8 m -> 48 cm
+#
+# A survivor must land in the correct 1 m cell, and 19 cm is already a fifth of a cell.
+# Past 5 m the detector may still *see* a person, but the tag it would place is a
+# coin flip, and a wrong tag is worth zero (and costs the confidence report).
+roxx_oakd_bridge:
+  ros__parameters:
+    rgb_topic: /oak/rgb/image_raw
+    depth_topic: /oak/stereo/image_raw
+    camera_info_topic: /oak/rgb/camera_info
+    cloud_topic: /roxx/oakd/points_filtered
+
+    # Must be true: depthai aligns depth to RGB on the VPU. If it is false the depth
+    # image is in the mono frame and every projection is ~2 cm off at 3 m.
+    depth_aligned_to_rgb: true
+
+    max_range_m: 5.0
+    min_range_m: 0.25
+
+    # 20 cm sigma budget: the point past which a tag is not worth publishing. Reached
+    # at 5.1 m with the nominal OAK-D Lite disparity precision.
+    sigma_budget_m: 0.20
+
+    # Below this the block matcher is guessing (a flat painted wall).
+    min_disparity_confidence: 0.40
+
+    # 35 ms: at 0.45 m/s that is 1.6 cm of projection error. Beyond it, drop the pair
+    # rather than pair an old RGB with new depth.
+    max_sync_dt_s: 0.035
+
+    # Every 4th pixel in each direction = 1/16 of the cloud. 640x480/16 = 19k points,
+    # which is what the costmap can absorb at 2 Hz without starving Cartographer.
+    cloud_stride: 4
+    cloud_max_range_m: 4.0
+
+    # The floor is 2.8 m ahead at 0.75 m AGL and 15 deg down; below the rotor plane
+    # everything is floor.
+    min_obstacle_height_m: 0.06

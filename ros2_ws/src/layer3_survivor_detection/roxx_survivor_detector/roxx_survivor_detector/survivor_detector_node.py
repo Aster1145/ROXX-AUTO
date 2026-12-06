@@ -63,7 +63,7 @@ try:                                                    # pragma: no cover
     from rclpy.node import Node
     from sensor_msgs.msg import CameraInfo, Image
     from geometry_msgs.msg import PoseWithCovarianceStamped
-    from std_msgs.msg import Bool, String
+    from std_msgs.msg import Bool, Int32, String
     _HAVE_ROS = True
 except Exception:                                       # pragma: no cover
     _HAVE_ROS = False
@@ -226,6 +226,18 @@ if _HAVE_ROS:                                            # pragma: no cover
             self.tagged_pub = self.create_publisher(
                 String, "/roxx/survivor/tagged_json", latched or 6)
             self.status_pub = self.create_publisher(String, "/roxx/survivor/status", 5)
+            # The mission manager's "have we found everything?" test, and the GCS's
+            # headline number. Published from the deduplicated set, not from the raw
+            # detection stream: an inflated count makes the mission return early with
+            # survivors still unvisited.
+            self.count_pub = self.create_publisher(Int32, "/roxx/survivors/count", latched)
+            self.world_pub = None
+            if _HAVE_MSGS:
+                # Typed survivor positions for the NBV sampler. Without the interface
+                # package the JSON topic still carries the scored data, so this is a
+                # degraded run rather than a crashed one.
+                self.world_pub = self.create_publisher(
+                    SurvivorWorldXY, "/roxx/survivors/world", latched or 6)
             self.create_timer(1.0, self._republish)
             self.get_logger().info(
                 "survivor_detector up: target %d survivors, grid %dx%d m cells"
@@ -279,6 +291,38 @@ if _HAVE_ROS:                                            # pragma: no cover
             # subscribers, and it keeps the GCS map honest if a tag is ever added.
             self.tagged_pub.publish(String(data=self.core.reporter.json()))
             self.status_pub.publish(String(data=json.dumps(self.core.status())))
+            self._publish_counts()
+
+        def _publish_counts(self) -> None:
+            """The mission manager's and the NBV sampler's view of the confirmed set.
+
+            Count and positions are published from the *reporter* (the deduplicated set),
+            never from the raw detections: a count inflated by duplicates makes the
+            mission manager decide it has found all six survivors and fly home with
+            three, which is 120 points and two rooms.
+            """
+            tags = self.core.reporter.all_tags()
+            count = Int32()
+            count.data = len(tags)
+            self.count_pub.publish(count)
+            if self.world_pub is None:
+                return
+            for t in tags:
+                m = SurvivorWorldXY()
+                m.header.stamp = self.get_clock().now().to_msg()
+                m.header.frame_id = "map"
+                m.survivor_id = int(t["survivor_id"])
+                m.x = float(t["x"])
+                m.y = float(t["y"])
+                m.grid_ref = str(t["grid_ref"])
+                m.cell_i = int(t["cell_i"])
+                m.cell_j = int(t["cell_j"])
+                m.observations = int(t["observations"])
+                m.confidence = float(t["confidence"])
+                m.first_seen_s = float(t["first_seen_s"])
+                m.last_seen_s = float(t["last_seen_s"])
+                m.confirmed_in_person = bool(t["confirmed_in_person"])
+                self.world_pub.publish(m)
 
 
 def main(args=None) -> int:                              # pragma: no cover

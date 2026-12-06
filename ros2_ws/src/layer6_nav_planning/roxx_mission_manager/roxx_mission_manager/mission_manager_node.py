@@ -32,7 +32,7 @@ try:  # pragma: no cover - exercised only on the vehicle
     from rclpy.action import ActionClient
     from rclpy.qos import QoSDurabilityPolicy, QoSHistoryPolicy, QoSProfile, QoSReliabilityPolicy
 
-    from std_msgs.msg import Bool, Int32, String
+    from std_msgs.msg import Float32, Bool, Int32, String
     from std_srvs.srv import Trigger
     from nav2_msgs.action import NavigateToPose
     from roxx_interfaces.msg import MissionStatus
@@ -93,9 +93,12 @@ class MissionManagerNode(Node):  # pragma: no cover - needs a live graph
             Int32, "/roxx/exploration/frontier_count", self._on_frontiers, 10)
         self.create_subscription(
             Int32, "/roxx/survivors/count", self._on_survivors, 10)
-        # Altitude: prefer the fused estimate, fall back to the barometer.
+        # Altitude: the ToF/flow fused estimate. Float32, not String: an earlier version
+        # of this line subscribed to a String on a topic nothing published, and a
+        # subscription with the wrong type is silently dead -- the handler simply never
+        # ran, and the mission's altitude guards were never fed.
         self.create_subscription(
-            String, "/roxx/telemetry/altitude", self._on_altitude, 10)
+            Float32, "/roxx/altitude/fused", self._on_altitude, 10)
         self.create_subscription(
             Bool, "/roxx/landing/landed", self._on_landed, 10)
 

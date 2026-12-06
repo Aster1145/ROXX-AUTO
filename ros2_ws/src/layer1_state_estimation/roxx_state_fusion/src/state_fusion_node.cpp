@@ -17,7 +17,9 @@
 #include <string>
 
 #include "rclcpp/rclcpp.hpp"
+#include "geometry_msgs/msg/twist_stamped.hpp"
 #include "geometry_msgs/msg/twist_with_covariance_stamped.hpp"
+#include "geometry_msgs/msg/pose_stamped.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "std_msgs/msg/bool.hpp"
 #include "tf2_ros/transform_broadcaster.h"
@@ -56,6 +58,20 @@ public:
     latched.transient_local().reliable();
     trust_pub_ = create_publisher<std_msgs::msg::Bool>(
       "/roxx/localisation/trustworthy", latched);
+
+    // The pose every consumer actually wants: the planner, the NBV sampler and the GCS
+    // all need "where am I" and none of them can use a covariance message without
+    // unwrapping it. Derived here rather than in each consumer, because three
+    // independent conversions is three chances to mix up a frame.
+    pose_pub_ = create_publisher<geometry_msgs::msg::PoseStamped>(
+      "/roxx/localisation/pose", rclcpp::QoS(10));
+
+    // Filtered body velocity. The origin anchor needs it to refuse anchoring while the
+    // drone is still moving (a marker pose taken at 0.2 m/s is 4 cm stale by the time it
+    // is used), and a velocity that comes from the *filter* rather than a raw topic is
+    // what makes that test meaningful.
+    vel_pub_ = create_publisher<geometry_msgs::msg::TwistStamped>(
+      "/roxx/velocity/filtered", rclcpp::QoS(10));
 
     tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
 
@@ -163,10 +179,30 @@ private:
       }
     }
     fused_pub_->publish(out);
+    {
+      // Same stamp and frame as the odometry it came from: a consumer that correlates
+      // these two must not have to guess which tick they belong to.
+      geometry_msgs::msg::PoseStamped ps;
+      ps.header = out.header;
+      ps.pose = out.pose.pose;
+      pose_pub_->publish(ps);
+    }
 
     std_msgs::msg::Bool trust;
     trust.data = ekf_.localisation_trustworthy();
     trust_pub_->publish(trust);
+
+    if (have_twist_) {
+      // The last fused *input* velocity, re-stamped with the filter's own time. Not
+      // differentiated from the pose: differentiating a 20 Hz pose gives a velocity with
+      // more noise than signal at walking speed, and the anchor's job is a yes/no
+      // question about being still, which a differentiated signal answers wrongly.
+      geometry_msgs::msg::TwistStamped vel;
+      vel.header.stamp = stamp;
+      vel.header.frame_id = base_frame_;
+      vel.twist = last_twist_.twist.twist;
+      vel_pub_->publish(vel);
+    }
 
     if (publish_tf_) {
       geometry_msgs::msg::TransformStamped tf;
@@ -196,6 +232,8 @@ private:
   rclcpp::Subscription<geometry_msgs::msg::TwistWithCovarianceStamped>::SharedPtr twist_sub_;
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr fused_pub_;
   rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr trust_pub_;
+  rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr pose_pub_;
+  rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr vel_pub_;
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
   rclcpp::TimerBase::SharedPtr timer_;
 };

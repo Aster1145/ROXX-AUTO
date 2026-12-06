@@ -25,6 +25,13 @@ path = "src/lib.rs"
 name = "roxx_watchdog"
 path = "src/main.rs"
 
+# The ROS-facing half. Separate binary on purpose: the watchdog process must be able to
+# run and land the aircraft with DDS wedged, so nothing about ROS links into it. This
+# binary reads the blackbox that the watchdog fsyncs and republishes the decisions.
+[[bin]]
+name = "roxx_watchdog_bridge"
+path = "src/ros_bridge.rs"
+
 [profile.release]
 opt-level = 3
 lto = true

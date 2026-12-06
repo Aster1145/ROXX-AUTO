@@ -50,44 +50,31 @@ def _default_config_path() -> str:
 
 
 def load_frames(path: str) -> Dict:
-    """Load ``global_frames.yaml`` without requiring PyYAML on the flight computer.
+    """Load ``global_frames.yaml``.
 
-    PyYAML is present on any ROS 2 Jazzy image, so this tries the real parser first. The
-    fallback is a deliberately narrow reader for exactly the structure this file has
-    (one level of keys, scalar values, ``- [x, y, z]`` lists), so that
-    ``--print`` works on a laptop with nothing installed.
+    PyYAML is present on every ROS 2 Jazzy image, so the real parser is the normal path.
+    There used to be a hand-rolled fallback so that ``--print`` worked on a laptop with
+    nothing installed. It silently produced a *different* tree for this file -- it could
+    not read the list of mappings under ``static_transforms`` and returned no transforms
+    at all -- and the generated URDF lost every frame. A fallback that returns a plausible
+    but wrong answer is worse than an honest ImportError, because the wrong answer gets
+    committed.
+
+    So: PyYAML, or a clear error that says what to install.
     """
     try:
         import yaml  # type: ignore
-        with open(path, "r", encoding="utf-8") as fh:
-            return yaml.safe_load(fh)
-    except ImportError:
-        pass
-
-    root: Dict = {}
-    stack: List[Tuple[int, Dict]] = [(-1, root)]
+    except ImportError as e:
+        raise ImportError(
+            "PyYAML is required to read global_frames.yaml: "
+            "`sudo apt install python3-yaml` (python3-yaml is a dependency of every "
+            "ROS 2 image this stack runs on)."
+        ) from e
     with open(path, "r", encoding="utf-8") as fh:
-        for raw in fh:
-            line = raw.split("#", 1)[0].rstrip()
-            if not line.strip():
-                continue
-            indent = len(line) - len(line.lstrip())
-            text = line.strip()
-            while stack and indent <= stack[-1][0]:
-                stack.pop()
-            parent = stack[-1][1] if stack else root
-            if ":" in text:
-                key, _, value = text.partition(":")
-                key, value = key.strip(), value.strip()
-                if value:
-                    parent[key] = _scalar(value)
-                else:
-                    child: Dict = {}
-                    parent[key] = child
-                    stack.append((indent, child))
-            elif text.startswith("- "):
-                parent.setdefault("_items", []).append(_scalar(text[2:]))
-    return root
+        doc = yaml.safe_load(fh)
+    if not isinstance(doc, dict):
+        raise ValueError(f"{path}: expected a mapping at the top level")
+    return doc
 
 
 def _scalar(text: str):

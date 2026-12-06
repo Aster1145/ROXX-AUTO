@@ -20,6 +20,18 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 CXX="${CXX:-g++}"
+
+# Two of the generators need PyYAML (the frame file is YAML, and a hand-rolled reader for
+# it produced a silently different tree once already). Prefer an interpreter that has it.
+PYTHON="${PYTHON:-}"
+if [ -z "$PYTHON" ]; then
+  for cand in python3 /tmp/venv/bin/python; do
+    if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import yaml' >/dev/null 2>&1; then
+      PYTHON="$cand"; break
+    fi
+  done
+  PYTHON="${PYTHON:-python3}"
+fi
 CXXFLAGS="-std=c++17 -O2 -Wall -Wextra -Werror -Wno-unused-parameter"
 TMP="$(mktemp -d)"
 FAILED=0
@@ -137,7 +149,9 @@ if command -v cargo >/dev/null 2>&1; then
     FAILED=$((FAILED + 1))
   fi
 else
-  dim "skip  watchdog_rs (cargo not installed)"
+  # Deliberately NOT dim, and deliberately not a failure either. This is the safety
+  # process: its absence from a run must be visible in the summary, not whispered.
+  red "skip  watchdog_rs (cargo not installed - the safety ladder was NOT verified)"
   SKIPPED=$((SKIPPED + 1))
 fi
 
@@ -146,10 +160,19 @@ echo "=== Offline mission prediction ========================================"
 # The URDF is generated from the frame YAML; a stale one means the camera mount in the
 # transform tree disagrees with the camera mount every node uses, which moves every
 # survivor tag by the difference.
-if python3 tools/gen_urdf.py --check >"$TMP/urdf.out" 2>&1; then
+if "$PYTHON" tools/gen_urdf.py --check >"$TMP/urdf.out" 2>&1; then
   PASSED=$((PASSED + 1)); green "pass  urdf_matches_frames"
 else
   red "FAIL  urdf_matches_frames"; sed 's/^/      /' "$TMP/urdf.out" | head -5
+  FAILED=$((FAILED + 1))
+fi
+
+# The ICD is generated from the source for the same reason: a hand-maintained list of
+# topics is a list that stops being true.
+if "$PYTHON" tools/gen_icd.py --check >"$TMP/icd.out" 2>&1; then
+  PASSED=$((PASSED + 1)); green "pass  icd_matches_code"
+else
+  red "FAIL  icd_matches_code"; sed 's/^/      /' "$TMP/icd.out" | head -12
   FAILED=$((FAILED + 1))
 fi
 

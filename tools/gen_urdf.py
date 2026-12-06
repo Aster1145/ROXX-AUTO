@@ -143,7 +143,11 @@ def main(argv=None) -> int:
                     help="fail if the checked-in URDF differs from the generated one")
     args = ap.parse_args(argv)
 
-    text = build()
+    try:
+        text = build()
+    except ImportError as e:
+        print(f"gen_urdf: {e}", file=sys.stderr)
+        return 2
     if args.check:
         if not OUT.exists():
             print(f"MISSING {OUT.relative_to(ROOT)}; run tools/gen_urdf.py", file=sys.stderr)

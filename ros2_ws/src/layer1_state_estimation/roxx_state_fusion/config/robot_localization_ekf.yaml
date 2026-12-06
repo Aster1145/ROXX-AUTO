@@ -11,6 +11,11 @@ state_fusion_node:
     frequency: 50.0                     # 50 Hz is enough for Nav2 in a 1 m corridor
     sensor_timeout: 0.20                # a source silent for 200 ms starts decaying
     two_d_mode: true                    # arena is flat; z comes from the ToF
+    # The EKF is the single writer of odom -> base_link. gtsam_align writes map -> odom
+    # and nothing else; roxx_vio has publish_tf: false for the same reason. Three nodes
+    # publishing overlapping transforms is how a drone appears to teleport: each stream is
+    # individually smooth, and the consumer takes whichever arrived last.
+    # tools/check_wiring.py verifies the map->odom half of this; this is the other half.
     publish_tf: true
     map_frame: map
     odom_frame: odom

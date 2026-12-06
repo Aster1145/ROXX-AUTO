@@ -253,6 +253,44 @@ def check_map_odom_single_owner() -> None:
         record(True, "map->odom", f"single owner: {owners[0] if owners else 'none found'}")
 
 
+def check_config_copies_agree() -> None:
+    """Duplicate configs must not disagree on any value.
+
+    Two files exist because the launch resolves the watchdog's config through the bringup
+    package while the crate owns the authoritative copy. Two copies of a flight-safety
+    ladder is exactly the kind of thing that drifts silently -- a comment claiming "the
+    gate checks this" is not a check, so this is.
+    """
+    pairs = [
+        ("layer6_nav_planning/roxx_watchdog_rs/config/watchdog.conf",
+         "roxx_bringup/config/watchdog.conf"),
+    ]
+    for a_rel, b_rel in pairs:
+        a = SRC / a_rel
+        b = SRC / b_rel
+        if not (a.exists() and b.exists()):
+            record(False, "config copies", f"missing {a_rel} or {b_rel}")
+            continue
+        def kv(path):
+            out = {}
+            for line in path.read_text().splitlines():
+                line = line.split("#", 1)[0].strip()
+                if "=" in line:
+                    k, v = line.split("=", 1)
+                    out[k.strip()] = v.strip()
+            return out
+        ka, kb = kv(a), kv(b)
+        only_a = set(ka) - set(kb)
+        only_b = set(kb) - set(ka)
+        differ = {k for k in set(ka) & set(kb) if ka[k] != kb[k]}
+        if only_a or only_b or differ:
+            record(False, "config copies",
+                   f"{a_rel} vs {b_rel}: only in first {sorted(only_a)}, only in second "
+                   f"{sorted(only_b)}, values differ {sorted(differ)}")
+        else:
+            record(True, "config copies", f"{len(ka)} watchdog values identical in both copies")
+
+
 def check_yaml_validity() -> None:
     try:
         import yaml  # type: ignore
@@ -284,6 +322,7 @@ def main(argv=None) -> int:
     check_config_paths()
     check_topic_closure()
     check_map_odom_single_owner()
+    check_config_copies_agree()
     check_yaml_validity()
 
     failures = [r for r in RESULTS if not r[0]]

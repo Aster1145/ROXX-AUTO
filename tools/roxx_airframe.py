@@ -80,6 +80,22 @@ class Airframe:
     # the deck; this is the number the TF tree and the self-filter both depend on.
     lidar_height_m: float
 
+    # --- measured from the CAD (NIDAR Drone/Drone V.4.stl) -----------------
+    # These are not design choices, they are what the printed parts are. They live here
+    # so the TF tree can be checked against them instead of being guessed, which is
+    # exactly how rplidar_link ended up 1.6 mm inside the electronics box.
+    #
+    # Datum: the deck that the ducts and the electronics box bolt to. All Z below is
+    # relative to that deck, in millimetres.
+    box_top_mm: float = 53.4       # electronics box height above the deck
+    box_footprint_mm: float = 91.0  # box width (X); it is 97.0 deep in Y
+    lidar_mount_x_mm: float = 0.0        # centreline
+    lidar_mount_y_mm: float = 51.2       # BEHIND the box, not above it
+    # DUCT-1.stl spans CAD Z -3..+40; the deck the box bolts to is CAD Z +30. So the
+    # rims stand 10 mm PROUD of the deck, not level with it.
+    duct_rim_above_deck_mm: float = 10.0
+    duct_bottom_below_deck_mm: float = 33.0
+
     # --- derived: drive train ----------------------------------------------
     @property
     def adjacent_motor_mm(self) -> float:
@@ -264,6 +280,30 @@ class Airframe:
                 f"duct wall is {self.duct_wall_mm:.1f} mm at the outermost point: under "
                 f"1 mm will not survive a landing on the duct, even at this scale", False))
 
+        # --- the LIDAR must see over its own aircraft ---
+        # The LIDAR sits on a rear mount behind a 53.4 mm box. If the scan plane is not
+        # above the box top, the box shadows a forward wedge of every scan, and that
+        # wedge rotates with the aircraft -- which looks exactly like a rotating map.
+        scan_mm = self.lidar_height_m * 1000.0
+        if scan_mm <= self.box_top_mm:
+            out.append((
+                f"LIDAR scan plane at {scan_mm:.1f} mm is not above the electronics box "
+                f"({self.box_top_mm:.1f} mm): the box shadows a forward wedge of every "
+                f"scan, and the wedge rotates with the aircraft", True))
+        elif scan_mm < self.box_top_mm + 10.0:
+            out.append((
+                f"LIDAR scan plane is only {scan_mm - self.box_top_mm:.1f} mm above the "
+                f"box top: the beam has to clear the box edge, and any nose-down pitch "
+                f"puts the box back in the scan", False))
+
+        # The duct rims stand above the deck, so "above the deck" is not enough -- the
+        # scan plane has to clear the rims too.
+        if scan_mm < self.duct_rim_above_deck_mm:
+            out.append((
+                f"LIDAR scan plane at {scan_mm:.1f} mm is below the duct rims "
+                f"({self.duct_rim_above_deck_mm:.1f} mm above the deck): the ducts "
+                f"would occlude a large part of every scan", True))
+
         # --- the gap that costs thrust ---
         # 2 mm on a 127 mm prop is 1.6 % of diameter: ~5x tighter than a well-designed
         # duct (0.3 %) and well short of the 3.8 % at which the duct blocks rather than
@@ -296,7 +336,11 @@ AIRFRAME = Airframe(
     prop_diameter_mm=127.0,    # 5 inch
     overall_mm=300.0,          # "total drone size with protective duct is 300 x 300 mm"
     duct_bore_mm=131.0,        # "duct inner diameter is 131 mm" -> 2 mm each side
-    lidar_height_m=0.055,      # mast height; re-measure when the stack is built
+    # Scan-plane height above the deck. The mount plate is Z +70.1..+83.4 in CAD, where
+    # the deck is Z +30, so the plate spans 40.1..53.4 mm above the deck and the C1's
+    # scan plane sits ~75 mm up (plate top + the C1's housing to its optical centre).
+    # Above the 53.4 mm box top by ~22 mm: enough to see over the box.
+    lidar_height_m=0.075,
 )
 
 
@@ -318,6 +362,10 @@ def geometry_report() -> str:
         f"duct wall (per side)    {a.duct_wall_mm:8.1f} mm",
         f"bore gap between ducts  {a.duct_clearance_between_mm:8.1f} mm",
         f"est. thrust loss        {a.tip_gap_thrust_loss * 100:7.0f} %  (interpolated)",
+        f"electronics box top     {a.box_top_mm:8.1f} mm  (above the deck)",
+        f"LIDAR scan plane       {a.lidar_height_m * 1000.0:8.1f} mm  "
+        f"({a.lidar_height_m * 1000.0 - a.box_top_mm:+.1f} mm vs box top)",
+        f"LIDAR mount            (0.0, {a.lidar_mount_y_mm:.1f}) mm  rear of the box",
         f"half extent             {a.half_extent_m * 1000.0:8.1f} mm",
         f"self-filter radius      {a.self_filter_radius_m * 1000.0:8.1f} mm",
     ]

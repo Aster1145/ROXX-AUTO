@@ -55,3 +55,14 @@ docs/reports/*.csv
 .DS_Store
 *.swp
 _blueprint.png
+
+# --- CAD ---------------------------------------------------------------------
+# Meshes are binary, undiffable and belong in external storage (see
+# hardware/cad/README.md). What IS tracked is the measurement derived from them,
+# hardware/cad/measurements.json, which the TF-tree tests read.
+google_drive/
+hardware/cad/*.stl
+hardware/cad/*.STL
+hardware/cad/*.step
+hardware/cad/*.STEP
+hardware/cad/*.dxf

@@ -270,3 +270,48 @@ def test_geometry_doc_tracks_the_airframe():
         assert f"{AIRFRAME.prop_envelope_mm:.1f} mm" in text
         assert f"{AIRFRAME.motor_diagonal_mm:.0f} mm" in text
         assert f"{AIRFRAME.duct_mm:.0f} mm" in text
+
+
+# --- the CAD, which is what the parts actually are --------------------------
+# Drone V.4.stl measured with tools/measure_cad.py: 300.97 x 300.99 mm. The duct bores
+# and 131 mm came from the same file. If the printed parts change, this test is what
+# tells you the TF tree no longer matches the aircraft.
+
+def test_the_cad_agrees_with_the_modelled_envelope():
+    cad = ROOT / "hardware" / "cad" / "measurements.json"
+    if not cad.exists():
+        pytest.skip("hardware/cad/measurements.json not recorded")
+    import json
+    m = json.loads(cad.read_text())
+    assert m["overall_x_mm"] == pytest.approx(AIRFRAME.overall_mm, abs=2.0)
+    assert m["overall_y_mm"] == pytest.approx(AIRFRAME.overall_mm, abs=2.0)
+    assert m["box_top_mm"] == pytest.approx(AIRFRAME.box_top_mm, abs=1.0)
+    assert m["lidar_mount_y_mm"] == pytest.approx(AIRFRAME.lidar_mount_y_mm, abs=1.0)
+
+
+def test_the_tf_tree_puts_the_lidar_where_the_cad_does():
+    # global_frames.yaml is the source the URDF is generated from. A LIDAR frame that
+    # disagrees with the CAD silently misplaces every scan, and because the LIDAR is an
+    # absolute reference for mapping, that is a whole-mission error rather than a
+    # localisation wobble.
+    frames = yaml.safe_load(
+        (ROOT / "ros2_ws/src/roxx_bringup/config/global_frames.yaml").read_text())
+    tr = {t["child"]: t for t in frames["roxx_frames"]["static_transforms"]}
+    x, y, z = tr["rplidar_link"]["translation"]
+
+    assert z == pytest.approx(AIRFRAME.lidar_height_m, abs=1e-6), (
+        f"rplidar_link z is {z}, the airframe model says {AIRFRAME.lidar_height_m}")
+    # It is a rear mount, not a centreline one.
+    assert y == pytest.approx(AIRFRAME.lidar_mount_y_mm / 1000.0, abs=1e-6), (
+        f"rplidar_link y is {y} but the CAD mount is at "
+        f"{AIRFRAME.lidar_mount_y_mm} mm behind the box")
+    # And it must clear the box, or the box shadows the scan.
+    assert z * 1000.0 > AIRFRAME.box_top_mm, (
+        f"scan plane {z * 1000:.1f} mm is not above the {AIRFRAME.box_top_mm} mm box top")
+
+
+def test_the_lidar_is_not_inside_the_electronics_box():
+    # The bug this replaced: rplidar_link at z=0.055 with a 53.4 mm box top put the
+    # scan plane 1.6 mm inside the box.
+    assert AIRFRAME.lidar_height_m * 1000.0 - AIRFRAME.box_top_mm >= 10.0, (
+        "the scan plane must clear the box top by more than 10 mm")

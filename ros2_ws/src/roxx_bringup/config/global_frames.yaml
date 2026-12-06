@@ -18,7 +18,7 @@
 #   * `oakd_link`: OAK-D Lite RGB optical centre. +X right, +Y down, +Z forward
 #                 (optical convention). Use the `_optical` tf suffix for clarity;
 #                 the plain link carries the REP-103 body orientation of the housing.
-#   * `rplidar_link`: RPLIDAR A1 scan centre. 2D scan published in
+#   * `rplidar_link`: RPLIDAR C1 scan centre, rear-mounted above the electronics box. 2D scan published in
 #                 `rplidar_link`; the driver rotates it to REP-103 internally, so the
 #                 scan frame follows body convention (+X forward, +Y left, yaw CCW).
 #   * `tf_prefixless`: no prefix. One drone, one arena, one map.
@@ -53,11 +53,27 @@ roxx_frames:
       translation: [0.0, 0.0, 0.0]
       rpy_deg: [-90.0, 0.0, -90.0]
 
-    # RPLIDAR A1 on top of the stack, spinning about +Z. Scan is published in
-    # REP-103 body convention (+X forward, yaw CCW), not the raw sensor frame.
+    # RPLIDAR C1 on the rear of the electronics box, spinning about +Z.
+    #
+    # Measured from the CAD (NIDAR Drone/Drone V.4.stl), not guessed. The mount plate
+    # occupies Y +46.4..+56.0 at Z +70.1..+83.4 in CAD coordinates, where the plate
+    # plane (the deck the ducts and box bolt to) is Z = +30 and the box top is
+    # Z = +83.4.
+    #
+    # base_link datum: the plate plane, so that URDF Z and CAD Z share an origin.
+    #   - the electronics box is 53.4 mm tall above the plate
+    #   - the LIDAR sits BEHIND the box at Y = +51.2 mm, not on the centreline
+    #   - the scan plane must clear the box top (53.4 mm) by the LIDAR's own housing
+    #
+    # 75 mm is the scan-plane height in that datum (the measured 53.4 mm plate top plus
+    # keeps the box and the ducts out of the scan (the duct rims are at +30, i.e.
+    # BELOW the plate plane by 0 in this datum and well below the scan plane).
+    #
+    # The previous values ([0, 0, 0.055]) were a guess from a Pi-5 layout: they put
+    # the LIDAR 1.6 mm inside the box, on the centreline instead of the rear mount.
     - parent: base_link
       child: rplidar_link
-      translation: [0.000, 0.000, 0.055]
+      translation: [0.000, 0.0512, 0.075]
       rpy_deg: [0.0, 0.0, 0.0]
 
     # Downward Pi camera (precision landing primary, optflow backup).

@@ -78,6 +78,25 @@ run_cpp normalize_scan             "$S/roxx_drivers/roxx_rplidar_driver/test/tes
                                    "$S/roxx_drivers/roxx_rplidar_driver/src"
 run_cpp altitude_estimator         "$S/roxx_drivers/roxx_optflow_tof/test/test_altitude_estimator.cpp" \
                                    "$S/roxx_drivers/roxx_optflow_tof/src"
+# image_quality: the test includes the header and calls out-of-line functions, so the
+# implementation is linked as a second translation unit (run_cpp takes one source).
+if $CXX $CXXFLAGS \
+     -I"$S/roxx_drivers/roxx_downward_cam/include" \
+     "$S/roxx_drivers/roxx_downward_cam/test/test_image_quality.cpp" \
+     "$S/roxx_drivers/roxx_downward_cam/src/quality.cpp" \
+     -o "$TMP/image_quality" 2>"$TMP/iq.err"; then
+  if "$TMP/image_quality" >"$TMP/image_quality.out" 2>&1; then
+    PASSED=$((PASSED + 1)); green "pass  image_quality"
+  else
+    red "FAIL  image_quality"
+    grep -E 'FAIL' "$TMP/image_quality.out" | head -10 | sed 's/^/      /'
+    FAILED=$((FAILED + 1))
+  fi
+else
+  red "FAIL  image_quality (compile)"
+  head -15 "$TMP/iq.err" | sed 's/^/      /'
+  FAILED=$((FAILED + 1))
+fi
 run_cpp imu_prediction             "$S/layer1_state_estimation/roxx_vio/test/test_imu_prediction.cpp" \
                                    "$S/layer1_state_estimation/roxx_vio/include"
 # These two #include their implementation .cpp, so the include path is src/, not include/.

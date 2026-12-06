@@ -1,0 +1,48 @@
+# ROXX AirMouse — downward landing camera (Pi Camera Module 3 / IMX708, CSI).
+#
+# This camera has one job: give the landing controller a marker pose it can trust in the
+# last metre. Everything here is chosen for that, not for image quality.
+roxx_downward_cam:
+  ros__parameters:
+    # --- capture --------------------------------------------------------------
+    # 480x480 square, not 4:3. An ArUco marker seen from a drone that is 2 deg off level
+    # is a rectangle; a square sensor window centred on the marker keeps the marker's own
+    # aspect ratio as the only shape cue, instead of adding the sensor's.
+    image_width: 480
+    image_height: 480
+    # 30 fps: the descent is 0.28 m/s, so a frame is 9 mm of travel. At 15 fps it would be
+    # 19 mm, and the commit-height decision would be made on a pose 19 mm old.
+    framerate: 30.0
+    # Exposure limits in microseconds. The ceiling is what makes blur the dominant failure
+    # at the bottom of the descent: the ISP will happily choose 20 ms on a dim floor,
+    # which smears the marker by 5.6 mm of motion. 8 ms is the compromise that keeps the
+    # image 1.5 stops darker than ideal without turning motion into blur.
+    exposure_max_us: 8000
+    exposure_min_us: 500
+    # Fixed analogue gain. Auto-gain fights the exposure lock (see image_quality.hpp).
+    analogue_gain: 1.0
+
+    # --- quality gate ---------------------------------------------------------
+    min_sharpness: 0.018
+    min_mean: 40.0
+    max_mean: 225.0
+    max_age_s: 0.20
+    min_edge_fraction: 0.02
+    min_structure_ratio: 0.45
+
+    # --- exposure lock --------------------------------------------------------
+    lock_low: 70.0
+    lock_high: 190.0
+    lock_frames: 4
+    lock_release_frames: 10
+
+    # --- output ---------------------------------------------------------------
+    # Publish the quality verdict at 5 Hz, the image at the capture rate. The verdict is
+    # what the landing controller subscribes to; the image is for the operator and for the
+    # blackbox. Never feed the landing controller the image: it would have to re-measure
+    # quality itself, and two implementations of "is this frame good" is one too many.
+    verdict_hz: 5.0
+    publish_image: true
+    # Full-rate 480x480 mono is 11 MB/s. The blackbox records the verdict and a JPEG at
+    # 2 Hz, not the raw stream.
+    record_jpeg_hz: 2.0

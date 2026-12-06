@@ -64,6 +64,9 @@ EXTERNAL_TOPICS = {
     "/rtabmap/map", "/rtabmap/cloud_map",
     # Upstream cartographer_ros (configured by roxx_cartographer, not built here).
     "/map", "/submap_list",
+    # The IMX708 capture node (libcamera_ros / v4l2_camera), configured in
+    # roxx_downward_cam/config/downward_cam.yaml but not built here.
+    "/roxx/downward/image_raw",
     # The on-VPU detection pipeline: depthai_ros_driver + the YOLOv6n blob flashed to the
     # Myriad X (roxx_survivor_detector/models/README.md). The blob emits JSON on the VPU;
     # the host node does NMS and projection.

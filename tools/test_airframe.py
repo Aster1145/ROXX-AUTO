@@ -371,6 +371,58 @@ def test_the_oakd_mount_has_no_tilt():
     assert d == 0.0, f"CameraPose.from_drone defaults to {d} rad of down-tilt"
 
 
+def test_every_config_that_mirrors_the_mount_actually_does():
+    """Three config files claimed to mirror `global_frames.yaml` and two did not.
+
+    `vio_oakd.yaml` and `survivor_detector.yaml` carried 0.100 / 0.020 / 0.030 with 15
+    degrees of pitch long after the frame tree became 0.0739 / 0.0 / 0.0396 flat, and
+    `survivor_detector_node.py` declared the same stale numbers as parameter defaults.
+    A comment that says "MUST match" is not a mechanism; this is.
+    """
+    import re
+
+    frames = yaml.safe_load(
+        (ROOT / "ros2_ws/src/roxx_bringup/config/global_frames.yaml").read_text())
+    tr = {t["child"]: t for t in frames["roxx_frames"]["static_transforms"]}
+    x, y, z = tr["oakd_link"]["translation"]
+    rpy = tr["oakd_link"]["rpy_deg"]
+
+    def params(path):
+        text = (ROOT / path).read_text()
+        return {m.group(1): float(m.group(2))
+                for m in re.finditer(r"^\s*([a-z_0-9]+):\s*(-?[0-9.]+)\s*$",
+                                     text, re.M)}
+
+    # roxx_vio: x / y / z / pitch
+    vio = params("ros2_ws/src/layer1_state_estimation/roxx_vio/config/vio_oakd.yaml")
+    assert vio["mount_offset_x"] == pytest.approx(x, abs=1e-9)
+    assert vio["mount_offset_y"] == pytest.approx(y, abs=1e-9)
+    assert vio["mount_offset_z"] == pytest.approx(z, abs=1e-9)
+    assert vio["mount_pitch_deg"] == pytest.approx(rpy[1], abs=1e-9)
+
+    det = params(
+        "ros2_ws/src/layer3_survivor_detection/roxx_survivor_detector/config/"
+        "survivor_detector.yaml")
+    assert det["mount_forward_m"] == pytest.approx(x, abs=1e-9)
+    assert det["mount_left_m"] == pytest.approx(y, abs=1e-9)
+    assert det["mount_up_m"] == pytest.approx(z, abs=1e-9)
+    assert det["mount_pitch_down_deg"] == pytest.approx(rpy[1], abs=1e-9)
+
+    # and the node's parameter DEFAULTS, which apply whenever the launch file does not
+    # override them -- which is how the stale set reached hardware.
+    node = (ROOT / "ros2_ws/src/layer3_survivor_detection/roxx_survivor_detector/"
+            "roxx_survivor_detector/survivor_detector_node.py").read_text()
+    defaults = {m.group(1): float(m.group(2)) for m in re.finditer(
+        r'declare_parameter\("(mount_[a-z_]+)",\s*(-?[0-9.]+)\)', node)}
+    assert defaults["mount_forward_m"] == pytest.approx(x, abs=1e-9)
+    assert defaults["mount_left_m"] == pytest.approx(y, abs=1e-9)
+    assert defaults["mount_up_m"] == pytest.approx(z, abs=1e-9)
+    assert defaults["mount_pitch_down_deg"] == pytest.approx(rpy[1], abs=1e-9)
+    # the vertical offset has to be USED, not just declared
+    assert "up_m=float(self.get_parameter(\"mount_up_m\").value)" in node, (
+        "the node reads mount_up_m but never passes it to CameraMount")
+
+
 def test_the_camera_height_reaches_the_projection():
     """`up_m` was parsed from the TF tree and then never used. That is the failure mode
     this repo keeps hitting: the frame tree is right, and the code quietly disagrees."""

@@ -22,9 +22,12 @@ survivor_detector:
     # Camera mount. MUST match roxx_bringup/config/global_frames.yaml; the launch
     # file overrides these from that file. A 100 mm forward error is half a grid cell
     # at 3 m range, which is the difference between 40 marks and 0 per survivor.
-    mount_forward_m: 0.100
-    mount_left_m: 0.020
-    mount_pitch_down_deg: 15.0
+    # MEASURED: optical face 73.9 mm forward (CAD +Y is forward), body centre 39.6 mm
+    # up, flat.
+    mount_forward_m: 0.0739
+    mount_left_m: 0.0
+    mount_up_m: 0.0396
+    mount_pitch_down_deg: 0.0
 
     # Mission altitude. The projection needs it to place the floor point; a 20 cm
     # error here shifts every tag by ~40 cm at 3 m.

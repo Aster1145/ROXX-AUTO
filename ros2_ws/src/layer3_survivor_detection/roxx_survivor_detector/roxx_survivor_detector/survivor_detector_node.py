@@ -166,9 +166,10 @@ if _HAVE_ROS:                                            # pragma: no cover
             self.declare_parameter("grid_height", 15)
             self.declare_parameter("grid_origin_x", -0.5)
             self.declare_parameter("grid_origin_y", -0.5)
-            self.declare_parameter("mount_forward_m", 0.100)
-            self.declare_parameter("mount_left_m", 0.020)
-            self.declare_parameter("mount_pitch_down_deg", 15.0)
+            self.declare_parameter("mount_forward_m", 0.0739)
+            self.declare_parameter("mount_left_m", 0.0)
+            self.declare_parameter("mount_up_m", 0.0396)
+            self.declare_parameter("mount_pitch_down_deg", 0.0)
             self.declare_parameter("altitude_m", 0.75)
             self.declare_parameter("model_path", "yolov6n_survivor.blob")
 
@@ -184,6 +185,7 @@ if _HAVE_ROS:                                            # pragma: no cover
             mount = CameraMount(
                 forward_m=float(self.get_parameter("mount_forward_m").value),
                 left_m=float(self.get_parameter("mount_left_m").value),
+                up_m=float(self.get_parameter("mount_up_m").value),
                 pitch_down_rad=math.radians(
                     float(self.get_parameter("mount_pitch_down_deg").value)
                 ),

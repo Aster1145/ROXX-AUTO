@@ -1,0 +1,28 @@
+# roxx_cartographer/grid_extractor_node
+#
+# These parameters decide the 220-point mapping score.  They are the same defaults
+# used by roxx_core.CellVoter, which is exercised by ./tools/run_offline_mission.sh
+# and by the unit tests.  Change them here AND in roxx_core/occupancy.py, or the
+# offline simulator stops predicting what the drone will do.
+
+grid_extractor:
+  ros__parameters:
+    # --- the scoring grid -------------------------------------------------
+    cell_size: 1.0          # Phase 4D: scoring is per 1 m x 1 m cell
+    grid_width: 15          # Rule 8.22: arena <= 15 m x 15 m
+    grid_height: 15
+    grid_origin_x: -0.5     # ArUco at (0,0) sits in the centre of cell A01
+    grid_origin_y: -0.5
+
+    # --- edge evidence ----------------------------------------------------
+    band_m: 0.14            # how close a beam endpoint must be to count as "on" an edge
+    pass_through_m: 0.35    # a beam must continue this far past an edge to open it;
+                            # guards against beams grazing a door jamb
+    min_hits: 3             # a WALL needs this many terminating beams
+    open_min_hits: 6        # an OPENING needs more evidence than a wall (it lets the
+                            # planner through, so being wrong is worse)
+
+    # --- behaviour --------------------------------------------------------
+    publish_hz: 2.0
+    require_localisation_trust: true
+    scan_frame: rplidar_link

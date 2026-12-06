@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>roxx_cartographer</name>
+  <version>0.9.0</version>
+  <description>
+    2D SLAM for the RPLIDAR A1: Cartographer configuration (5 cm submap), the
+    corridor map filter that removes sub-wall-size phantom obstacles before the
+    planner sees them, and grid_extractor_node which publishes the scored
+    1 m x 1 m reference grid on /roxx/map/grid.
+  </description>
+  <maintainer email="roxx@nidar.local">ROXX Team</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rclcpp</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>visualization_msgs</depend>
+  <depend>roxx_interfaces</depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

@@ -21,10 +21,13 @@ roxx_marker_detector:
     max_anchor_range_m: 3.0
 
     # Mount, mirrored from the URDF. The TF chain is authoritative; these are only for
-    # the sanity log at startup.
-    camera_pitch_down_rad: 0.2618    # 15 deg
-    camera_forward_m: 0.100
-    camera_up_m: 0.030
+    # the sanity log at startup -- but a "sanity log" that disagrees with TF is worse
+    # than none, because it is what an operator reads when the anchor looks wrong.
+    # MEASURED from Final Drone Assembly.stl: optical face 73.9 mm forward (CAD +Y is
+    # forward), body centre 39.6 mm up, flat. These were 15 deg / 0.100 / 0.030.
+    camera_pitch_down_rad: 0.0
+    camera_forward_m: 0.0739
+    camera_up_m: 0.0396
 
     base_frame: base_link
     odom_frame: odom

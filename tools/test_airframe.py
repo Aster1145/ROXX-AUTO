@@ -408,6 +408,16 @@ def test_every_config_that_mirrors_the_mount_actually_does():
     assert det["mount_up_m"] == pytest.approx(z, abs=1e-9)
     assert det["mount_pitch_down_deg"] == pytest.approx(rpy[1], abs=1e-9)
 
+    # roxx_marker_detector keeps a fourth copy, for its startup sanity log
+    mk = params("ros2_ws/src/layer5_precision_landing/roxx_marker_detector/config/"
+                "marker_detector.yaml")
+    assert mk["camera_forward_m"] == pytest.approx(x, abs=1e-9)
+    assert mk["camera_up_m"] == pytest.approx(z, abs=1e-9)
+    import math as _math
+    assert mk["camera_pitch_down_rad"] == pytest.approx(
+        _math.radians(rpy[1]), abs=1e-6), (
+        "the marker detector's startup sanity log disagrees with the TF tree")
+
     # and the node's parameter DEFAULTS, which apply whenever the launch file does not
     # override them -- which is how the stale set reached hardware.
     node = (ROOT / "ros2_ws/src/layer3_survivor_detection/roxx_survivor_detector/"

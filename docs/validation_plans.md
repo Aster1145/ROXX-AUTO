@@ -87,3 +87,10 @@ Each has a pass criterion that can fail, and a place for the number.
 | 8 | Watchdog: kill telemetry mid-flight | `return_home` at 3 s ± 0.2, `land_in_place` at 8 s ± 0.4 | `docs/reports/watchdog.md` |
 | 9 | GCS on the operator's own device | page loads, tags visible, 1 Hz republish survives a browser refresh 10 min in | `docs/reports/gcs.md` |
 | 10 | Full mission rehearsal | ≥ 5 of 6 survivors, exit within 900 s, no contact | `docs/reports/mission_rehearsal_N.md` |
+| 11 | LIDAR scan-plane height, tape measure to the beam | deck-to-beam 59.4 mm ± 2; **no shadow in a full 360° sweep** with the aircraft tilted ±5° | `docs/reports/lidar_bench.md` |
+| 12 | OAK-D optical-face offset and tilt | face 73.9 mm forward of the airframe centre ±2, tilt 0° ±1; a plumb line at 2.0 m ground range lands where `pixel_to_world` says within 0.05 m | `docs/reports/marker_bench.md` |
+
+Tests 11 and 12 exist because these two numbers were wrong in the repository for a whole
+revision, and nothing on the bench would have said so. The CAD fixes what the *design*
+is; only a tape measure fixes what the *build* is. Both are cheap, and a 5 mm error in
+either is a rotated blind wedge or a 0.2 m mis-tag at survey range.

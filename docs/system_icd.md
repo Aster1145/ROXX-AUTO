@@ -13,9 +13,9 @@ The single source of truth is `ros2_ws/src/roxx_bringup/config/global_frames.yam
 
 | parent | child | translation (m) | rpy (deg) |
 |---|---|---|---|
-| `base_link` | `oakd_link` | 0.057, 0.000, 0.032 | 0.0, 0.0, 0.0 |
+| `base_link` | `oakd_link` | 0.074, 0.000, 0.040 | 0.0, 0.0, 0.0 |
 | `oakd_link` | `oakd_link_optical` | 0.000, 0.000, 0.000 | -90.0, 0.0, -90.0 |
-| `base_link` | `rplidar_link` | 0.000, 0.000, 0.061 | 0.0, 0.0, 0.0 |
+| `base_link` | `rplidar_link` | 0.000, 0.000, 0.059 | 0.0, 0.0, 0.0 |
 | `base_link` | `down_cam_link` | 0.020, 0.000, -0.045 | 0.0, -90.0, 0.0 |
 | `base_link` | `tof_link` | -0.020, 0.000, -0.045 | 0.0, -90.0, 0.0 |
 | `base_link` | `imu_link` | 0.000, 0.000, 0.000 | 0.0, 0.0, 0.0 |

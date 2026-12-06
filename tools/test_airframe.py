@@ -288,6 +288,27 @@ def test_the_cad_agrees_with_the_modelled_envelope():
     assert m["box_top_mm"] == pytest.approx(AIRFRAME.box_top_mm, abs=1.0)
     assert m["lidar_mount_y_mm"] == pytest.approx(AIRFRAME.lidar_mount_y_mm, abs=1.0)
 
+    # The sensor numbers exist only in the assembly file. When they are present they
+    # must match the model exactly, because they are what the TF tree is built from.
+    if "lidar_scan_plane_mm" in m:
+        assert m["lidar_scan_plane_mm"] == pytest.approx(
+            AIRFRAME.lidar_scan_height_mm, abs=0.2), (
+            "the CAD's scan plane and the model's disagree")
+        assert m["lidar_scan_above_base_mm"] == pytest.approx(
+            AIRFRAME.c1_scan_above_base_mm, abs=0.2)
+        assert m["lidar_c1_z_mm"] == pytest.approx(41.3, abs=0.5), (
+            "the tower in the CAD is not a 41.3 mm C1")
+    if "oakd_forward_mm" in m:
+        assert m["oakd_forward_mm"] == pytest.approx(
+            AIRFRAME.oakd_forward_mm, abs=1.0)
+        assert m["oakd_mount_z_mm"] == pytest.approx(
+            AIRFRAME.oakd_mount_z_mm, abs=0.5)
+        assert m["oakd_top_mm"] == pytest.approx(AIRFRAME.oakd_top_mm, abs=0.5)
+        # The forward axis is a measurement, and it is the one that was wrong for a
+        # whole revision: the camera is at CAD +Y, so +Y is forward.
+        assert m["forward_axis"] == AIRFRAME.forward_axis == "+Y", (
+            "the CAD and the model disagree about which way the aircraft faces")
+
 
 def test_the_tf_tree_puts_the_lidar_where_the_cad_does():
     # global_frames.yaml is the source the URDF is generated from. A LIDAR frame that
@@ -301,24 +322,32 @@ def test_the_tf_tree_puts_the_lidar_where_the_cad_does():
 
     assert z * 1000.0 == pytest.approx(AIRFRAME.lidar_scan_height_mm, abs=0.1), (
         f"rplidar_link z is {z * 1000:.2f} mm, the model derives "
-        f"{AIRFRAME.lidar_scan_height_mm:.2f} mm from the cap")
-    # It is a rear mount, not a centreline one.
-    assert y == pytest.approx(AIRFRAME.lidar_mount_y_mm / 1000.0, abs=1e-6), (
-        f"rplidar_link y is {y} but the CAD mount is at "
-        f"{AIRFRAME.lidar_mount_y_mm} mm behind the box")
-    # And it must clear the rear bracket, the only thing that could shadow it.
-    assert z * 1000.0 > AIRFRAME.rear_bracket_top_mm, (
+        f"{AIRFRAME.lidar_scan_height_mm:.2f} mm from the measured aperture ring")
+
+    # The scan plane now has to be checked against BOTH things that sit forward of the
+    # mast: the camera body and its bracket. The old test only knew about one of them.
+    assert z * 1000.0 > AIRFRAME.oakd_top_mm, (
+        f"scan plane {z * 1000:.1f} mm does not clear the {AIRFRAME.oakd_top_mm:.1f} mm "
+        f"OAK-D top: the LIDAR would carry a blind wedge that rotates with the aircraft")
+    assert z * 1000.0 > AIRFRAME.camera_bracket_top_mm, (
         f"scan plane {z * 1000:.1f} mm does not clear the "
-        f"{AIRFRAME.rear_bracket_top_mm} mm rear bracket")
+        f"{AIRFRAME.camera_bracket_top_mm} mm camera bracket")
 
 
 def test_the_lidar_is_not_inside_the_electronics_box():
     # The bug this replaced: rplidar_link at z=0.055 with a 53.4 mm box top put the
     # scan plane 1.6 mm inside the box.
-    assert AIRFRAME.lidar_scan_height_mm - AIRFRAME.rear_bracket_top_mm >= 5.0, (
-        "the scan plane must clear the rear bracket by a usable margin")
+    assert AIRFRAME.lidar_scan_height_mm - AIRFRAME.box_top_mm >= 20.0, (
+        "the scan plane must clear the box top by the C1's own housing height and more")
     # and the mount itself is on the cap, above the box+cap stack
     assert AIRFRAME.lidar_mount_z_mm == pytest.approx(AIRFRAME.box_top_mm, abs=0.1)
+
+    # The scan plane is MEASURED now, not "cap top + one C1 casing" (which said 25.0).
+    # The C1 tower in Final Drone Assembly.stl spans Z 66.35..107.65 -- 41.30 mm, the
+    # datasheet height -- and its aperture LIP, the band that steps out to the widest
+    # radius, sits at Z 89.2..89.6. So the beam is 23.05 mm above the tower's base.
+    assert AIRFRAME.c1_scan_above_base_mm == pytest.approx(23.05, abs=0.05), (
+        "c1_scan_above_base_mm drifted from the measured aperture lip")
 
 
 def test_the_oakd_mount_has_no_tilt():
@@ -340,6 +369,32 @@ def test_the_oakd_mount_has_no_tilt():
     import inspect
     d = inspect.signature(CameraPose.from_drone).parameters["pitch_down_rad"].default
     assert d == 0.0, f"CameraPose.from_drone defaults to {d} rad of down-tilt"
+
+
+def test_the_camera_height_reaches_the_projection():
+    """`up_m` was parsed from the TF tree and then never used. That is the failure mode
+    this repo keeps hitting: the frame tree is right, and the code quietly disagrees."""
+    import inspect
+    from roxx_core.survivor import CameraPose
+    from roxx_survivor_detector.depth_projection import CameraMount
+
+    d = inspect.signature(CameraPose.from_drone).parameters
+    assert d["up_offset_m"].default == pytest.approx(AIRFRAME.oakd_mount_z_mm / 1000.0,
+                                                     abs=1e-9), (
+        "CameraPose.from_drone's height default is not the CAD's camera centre")
+
+    frames = yaml.safe_load(
+        (ROOT / "ros2_ws/src/roxx_bringup/config/global_frames.yaml").read_text())
+    tr = {t["child"]: t for t in frames["roxx_frames"]["static_transforms"]}
+    mount = CameraMount.from_dict(tr["oakd_link"])
+    assert mount.up_m == pytest.approx(AIRFRAME.oakd_mount_z_mm / 1000.0, abs=1e-9)
+    assert mount.forward_m == pytest.approx(AIRFRAME.oakd_forward_mm / 1000.0, abs=1e-9)
+
+    # And it has to COMPOUND: the lens sits above the airframe, not at its height.
+    cam = CameraPose.from_drone((0.0, 0.0), 0.0, altitude_m=0.75)
+    assert cam.z == pytest.approx(0.75 + AIRFRAME.oakd_mount_z_mm / 1000.0, abs=1e-9), (
+        "the camera pose ignores the mount height, so every ground projection is "
+        "biased by ~40 mm")
 
 
 def test_the_lidar_mounts_on_the_cap_centreline():

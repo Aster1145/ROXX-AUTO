@@ -18,7 +18,7 @@
 #   * `oakd_link`: OAK-D Lite RGB optical centre. +X right, +Y down, +Z forward
 #                 (optical convention). Use the `_optical` tf suffix for clarity;
 #                 the plain link carries the REP-103 body orientation of the housing.
-#   * `rplidar_link`: RPLIDAR C1 scan centre, rear-mounted above the electronics box. 2D scan published in
+#   * `rplidar_link`: RPLIDAR C1 scan centre, on a central tower above the box. 2D scan published in
 #                 `rplidar_link`; the driver rotates it to REP-103 internally, so the
 #                 scan frame follows body convention (+X forward, +Y left, yaw CCW).
 #   * `tf_prefixless`: no prefix. One drone, one arena, one map.
@@ -37,20 +37,22 @@ roxx_frames:
   # --- static transforms (installed by roxx_drone.urdf.xacro, restated here so the
   # --- config is self-describing and reviewable without reading xacro) ----------
   static_transforms:
-    # OAK-D Lite, bolted flat to the FRONT face of the electronics box.
+    # OAK-D Lite, MEASURED from Final Drone Assembly.stl, where the sensor is modelled:
+    #   X -45.50..45.68 (91.18)   Y +55.96..+73.90 (17.95)   Z +55.40..+83.80 (28.40)
+    # That matches the OAK-D Lite's own 91 x 17.5 x 28 mm within 0.5 mm, so this is the
+    # sensor and not an inference from a bracket.
     #
-    # NO TILT. The CAD (radax box.stl + Drone V.4.stl) has the camera on the box's
-    # vertical front face at Y = -48.0, which is 48 mm forward of the centre, with
-    # usable flat area X -22..+22 at Z 34..62 (4..32 mm above the deck). An OAK-D Lite
-    # is 17.5 mm deep, so its optical centre is 48 + 8.75 = 56.8 mm forward.
+    # FORWARD IS CAD +Y, not -Y: the camera is at +Y. base_link +X (forward) maps to
+    # CAD +Y. An earlier revision assumed the opposite and put the camera on what is
+    # actually the aft face.
     #
-    # The 15 deg down-tilt this file used to carry was invented for a different
-    # airframe. It is not a small error: a 15 deg wrong tilt puts a survivor at 2.5 m
-    # ground range about 0.67 m below where the camera actually looks, and the depth
-    # ray is then projected onto the wrong place. Survivor tagging is 240 of 600 points.
+    # NO TILT -- the 91 x 28 mm optical face is the flat +Y face at Y = 73.9. The 15 deg
+    # down-tilt this file used to carry was inherited from a previous airframe. It is
+    # not a small error: a 15 deg wrong tilt moves the look point ~0.67 m vertically at
+    # 2.5 m range, and survivor tagging is 240 of 600 points.
     - parent: base_link
       child: oakd_link
-      translation: [0.0568, 0.000, 0.032]
+      translation: [0.0739, 0.000, 0.0396]
       rpy_deg: [0.0, 0.0, 0.0]
 
     # Optical frame is a fixed rotation from the housing frame: +X right,
@@ -60,28 +62,30 @@ roxx_frames:
       translation: [0.0, 0.0, 0.0]
       rpy_deg: [-90.0, 0.0, -90.0]
 
-    # RPLIDAR C1 on the rear of the electronics box, spinning about +Z.
+    # RPLIDAR C1 on a central tower above the electronics box, spinning about +Z.
     #
-    # Measured from the CAD (NIDAR Drone/radax box cap.stl), not guessed. The cap is a
-    # 58 x 94 x 4.4 mm plate whose top face is CAD Z 66.4, where the deck is Z = +30.
+    # MEASURED from Final Drone Assembly.stl, where the sensor is modelled as a
+    # 55.60 x 57.20 x 41.30 mm tower -- matching the C1 datasheet's 55.6 x 55.6 x 41.3
+    # to within 0.01 mm, so this is the sensor and not an inference.
     #
-    # base_link datum: the plate plane, so that URDF Z and CAD Z share an origin.
-    #   - the electronics box is 53.4 mm tall above the plate
-    #   - the LIDAR mounts on `radax box cap.stl`, ON the centreline, whose top face
-    #     is 36.4 mm above the deck and carries four bolt holes at (+-21, +-21) mm
-    #   - the 83.4 mm "top" of radax box.stl is a bracket 46-56 mm BEHIND the
-    #     centreline, NOT the LIDAR mount
-    #   - the scan plane must clear the box top (53.4 mm) by the LIDAR's own housing
+    #   tower spans   CAD Z 66.35..107.65
+    #   aperture lip  CAD Z 89.2..89.6 -> scan plane Z 89.4
+    #   deck          CAD Z 30      -> scan plane 59.4 mm above the deck
     #
-    # 75 mm is the scan-plane height in that datum (the measured 53.4 mm plate top plus
-    # keeps the box and the ducts out of the scan (the duct rims are at +30, i.e.
-    # BELOW the plate plane by 0 in this datum and well below the scan plane).
+    # base_link datum: the deck, so URDF Z and CAD Z share an origin.
     #
-    # The previous values ([0, 0, 0.055]) were a guess from a Pi-5 layout: they put
-    # the LIDAR 1.6 mm inside the box, on the centreline instead of the rear mount.
+    # 59.4 mm clears the two things that could shadow the scan:
+    #   OAK-D Lite top   53.8 mm (+5.6)
+    #   camera bracket   53.4 mm (+6.0)
+    # Shaving that margin is how you get a forward blind wedge that rotates with the
+    # aircraft, which reads as a rotating map.
+    #
+    # Previous values, for the record: [0, 0, 0.055] was a Pi-5-era guess that put the
+    # scan centre 1.6 mm INSIDE the box; [0, 0.0512, 0.075] read a mounting bracket as
+    # the LIDAR mount and put it 51 mm off the centreline.
     - parent: base_link
       child: rplidar_link
-      translation: [0.000, 0.000, 0.0614]
+      translation: [0.000, 0.000, 0.0594]
       rpy_deg: [0.0, 0.0, 0.0]
 
     # Downward Pi camera (precision landing primary, optflow backup).

@@ -88,17 +88,22 @@ class Airframe:
     # Datum: the deck that the ducts and the electronics box bolt to. All Z below is
     # relative to that deck, in millimetres.
     # The honeycomb box body ends at CAD Z 64; the cap (radax box cap.stl) tops out at
-    # CAD Z 66.4. So the box+cap stack is 36.4 mm above the deck. The 83.4 mm figure in
-    # radax box.stl is a BRACKET at the rear (Y +46.4..+56.0), a separate feature.
+    # CAD Z 66.4. So the box+cap stack is 36.4 mm above the deck.
     box_top_mm: float = 36.4
-    rear_bracket_top_mm: float = 53.4     # the only thing above the scan on the cap
-    rear_bracket_y_mm: float = 51.0
 
-    # Height of the C1's scan window above its own base plate. NOT from the CAD -- the
-    # LIDAR is not modelled. The C1 is 55.6 x 55.6 x 41.3 mm and the scan plane sits
-    # near the top of its optical assembly; 25 mm is an estimate. Replace it with a
-    # measurement and the occlusion check below becomes exact.
-    c1_scan_above_base_mm: float = 25.0
+    # The camera mount bracket, in FRONT of the box at CAD Y +46.4..+56.0, top
+    # Z 83.4. (Called "rear" in an earlier revision because +Y was assumed to be aft;
+    # the camera is at +Y, so +Y is FORWARD. See `forward_axis`.)
+    camera_bracket_top_mm: float = 53.4
+    camera_bracket_y_mm: float = 51.0
+
+    # The C1's scan window above its own base. MEASURED from Final Drone Assembly.stl:
+    # the tower spans CAD Z 66.35..107.65 (41.30 mm, matching the 41.3 mm datasheet),
+    # and its aperture lip -- the band that steps out to the widest radius, which is the
+    # window the beam leaves through -- is at CAD Z 89.2..89.6, i.e. 23.05 mm above the
+    # base. Do not read this off the busiest band: the mounting flange at Z 68 has ten
+    # times the surface of the window and sits 21 mm lower.
+    c1_scan_above_base_mm: float = 23.05
     box_footprint_mm: float = 91.0  # box width (X); it is 97.0 deep in Y
 
     # The LIDAR does NOT sit on top of the honeycomb box and it is not on a rear
@@ -115,14 +120,20 @@ class Airframe:
     lidar_mount_z_mm: float = 36.4       # cap top face, above the deck
     lidar_bolt_pattern_mm: float = 42.0  # 4 holes at +-21.0 (1.65 in)
 
-    # The OAK-D is bolted to the FLAT FRONT of the box and is NOT tilted.
-    # CAD: the box front face is at Y = -48.0 (which is 48 mm forward of the centre in
-    # base_link terms), with usable flat area X -22..+22 at Z 34..62.
-    oakd_mount_x_mm: float = 0.0
-    oakd_mount_z_mm: float = 20.0        # vertical centre of that flat area, above deck
-    box_front_mm: float = 48.0           # box front face, forward of centre
-    oakd_depth_mm: float = 17.5          # OAK-D Lite body depth
-    oakd_tilt_deg: float = 0.0           # flat: the CAD has no tilt
+    # The OAK-D Lite is bolted to a bracket on the FRONT of the box, flat, no tilt.
+    # MEASURED from Final Drone Assembly.stl, where it is modelled:
+    #   X -45.50..45.68 (91.18)   Y +55.96..+73.90 (17.95)   Z +55.40..+83.80 (28.40)
+    # which matches the OAK-D Lite's 91 x 17.5 x 28 mm to within 0.5 mm. Its 91 x 28 mm
+    # optical face is at Y +73.90 and points along +Y.
+    oakd_mount_z_mm: float = 39.6        # body centre, above the deck
+    oakd_forward_mm: float = 73.9        # optical face, forward of the centre
+    oakd_depth_mm: float = 17.5
+    oakd_tilt_deg: float = 0.0           # measured flat: no tilt in the CAD
+
+    # Which CAD axis is forward. The camera is at CAD +Y, so +Y is forward and
+    # base_link +X maps to CAD +Y. An earlier revision assumed -Y and put every
+    # forward offset on the wrong side of the aircraft.
+    forward_axis: str = "+Y"
 
     # DUCT-1.stl spans CAD Z -3..+40; the deck the box bolts to is CAD Z +30. So the
     # rims stand 10 mm PROUD of the deck, not level with it.
@@ -229,6 +240,13 @@ class Airframe:
 
     # --- derived: consumers ------------------------------------------------
     @property
+    def oakd_top_mm(self) -> float:
+        """Top of the camera body above the deck. Measured: body is 28.4 mm tall."""
+        return self.oakd_mount_z_mm + self.oakd_body_height_mm / 2.0
+
+    oakd_body_height_mm: float = 28.4
+
+    @property
     def lidar_scan_height_mm(self) -> float:
         """Scan-plane height above the deck, derived from the mount rather than typed.
 
@@ -327,14 +345,20 @@ class Airframe:
         # has to clear the box top or the box shadows a forward wedge of every scan --
         # and that wedge rotates with the aircraft, which reads as a rotating map.
         scan_mm = self.lidar_scan_height_mm
-        if scan_mm <= self.rear_bracket_top_mm:
-            behind = self.rear_bracket_y_mm
-            out.append((
-                f"LIDAR scan plane at {scan_mm:.1f} mm does not clear the rear bracket "
-                f"({self.rear_bracket_top_mm:.1f} mm above the deck, at Y +{behind:.0f} mm"
-                f"): it shadows a rear wedge of every scan, and the wedge rotates with "
-                f"the aircraft. Needs the scan plane above "
-                f"{self.rear_bracket_top_mm:.1f} mm", False))
+        # The two things that sit just under the scan plane: the camera (top 53.8) and
+        # its bracket (53.4). Both must stay below it or they shadow a forward wedge
+        # that rotates with the aircraft.
+        for name, top in (("OAK-D Lite", self.oakd_top_mm),
+                          ("camera bracket", self.camera_bracket_top_mm)):
+            if scan_mm <= top:
+                out.append((
+                    f"LIDAR scan plane at {scan_mm:.1f} mm does not clear the {name} "
+                    f"({top:.1f} mm above the deck): it shadows a forward wedge of every "
+                    f"scan, and the wedge rotates with the aircraft", True))
+            elif scan_mm - top < 3.0:
+                out.append((
+                    f"only {scan_mm - top:.1f} mm between the scan plane and the top of "
+                    f"the {name}: any nose-down pitch puts it back in the scan", False))
         if scan_mm <= self.box_top_mm:
             out.append((
                 f"LIDAR scan plane at {scan_mm:.1f} mm is not above the honeycomb box "
@@ -390,7 +414,7 @@ AIRFRAME = Airframe(
     # the deck is Z +30, so the plate spans 40.1..53.4 mm above the deck and the C1's
     # scan plane sits ~75 mm up (plate top + the C1's housing to its optical centre).
     # Above the 53.4 mm box top by ~22 mm: enough to see over the box.
-    lidar_height_m=0.0614,
+    lidar_height_m=0.0594,
 )
 
 
@@ -414,12 +438,12 @@ def geometry_report() -> str:
         f"est. thrust loss        {a.tip_gap_thrust_loss * 100:7.0f} %  (interpolated)",
         f"electronics box top     {a.box_top_mm:8.1f} mm  (above the deck)",
         f"LIDAR scan plane       {a.lidar_scan_height_mm:8.1f} mm  "
-        f"(cap + {a.c1_scan_above_base_mm:.0f} mm C1, estimated)",
-        f"rear bracket top       {a.rear_bracket_top_mm:8.1f} mm  "
-        f"({a.lidar_scan_height_mm - a.rear_bracket_top_mm:+.1f} mm vs scan)",
+        f"(cap + {a.c1_scan_above_base_mm:.2f} mm, MEASURED aperture lip)",
+        f"camera top             {a.oakd_top_mm:8.1f} mm  "
+        f"({a.lidar_scan_height_mm - a.oakd_top_mm:+.1f} mm vs scan)",
         f"LIDAR mount            cap top {a.lidar_mount_z_mm:.1f} mm above deck, "
         f"centreline, {a.lidar_bolt_pattern_mm:.0f} mm bolt pattern",
-        f"OAK-D mount            {a.box_front_mm:.1f} mm fwd, tilt {a.oakd_tilt_deg:.0f} deg",
+        f"OAK-D optical face     {a.oakd_forward_mm:.1f} mm fwd, tilt {a.oakd_tilt_deg:.0f} deg",
         f"half extent             {a.half_extent_m * 1000.0:8.1f} mm",
         f"self-filter radius      {a.self_filter_radius_m * 1000.0:8.1f} mm",
     ]

@@ -229,17 +229,23 @@ class CameraPose:
         drone_yaw: float,
         altitude_m: float = 0.75,
         *,
-        # From the CAD: box front face 48 mm forward + half the OAK-D's 17.5 mm
-        # depth to the optical centre = 56.8 mm. Flat mount, so no pitch.
-        forward_offset_m: float = 0.0568,
+        # MEASURED from Final Drone Assembly.stl: the OAK-D Lite optical face is at
+        # CAD Y +73.9, flat (no tilt). Forward is CAD +Y.
+        forward_offset_m: float = 0.0739,
         left_offset_m: float = 0.0,
+        up_offset_m: float = 0.0396,
         pitch_down_rad: float = 0.0,
     ) -> "CameraPose":
         c, s = math.cos(drone_yaw), math.sin(drone_yaw)
         return cls(
             x=drone_xy[0] + c * forward_offset_m - s * left_offset_m,
             y=drone_xy[1] + s * forward_offset_m + c * left_offset_m,
-            z=altitude_m,
+            # `altitude_m` is the aircraft's height, but the camera is bolted 39.6 mm
+            # above base_link, so the lens is higher than that. It matters at close
+            # range and at low altitude: 40 mm of un-modelled height over a 1.5 m
+            # ground range is 1.5 deg of look angle, and over the 0.75 m survey height
+            # it is 5% of the camera's height above the floor.
+            z=altitude_m + up_offset_m,
             yaw_rad=drone_yaw,
             pitch_rad=pitch_down_rad,
         )

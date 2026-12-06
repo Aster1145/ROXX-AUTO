@@ -1,0 +1,30 @@
+# ROXX AirMouse — next-best-view.
+#
+# Frontier exploration answers "where is map I do not have". It does not answer "where
+# is a person I cannot yet tag". A survivor behind a desk is inside an already-explored
+# room: the frontier is gone, the map is complete, and the drone flies home with 40
+# points unclaimed.
+roxx_nbv:
+  ros__parameters:
+    # Ring radius around the survivor. 1.6 m is chosen against the sensor, not for
+    # aesthetics: at 1.6 m the projection sigma is ~7 cm (well inside a cell) and the
+    # survivor fills enough of the frame for 0.95 recall. A closer ring would be better
+    # still but the drone would be inside the room's furniture.
+    ring_radius_m: 1.6
+    ring_angles: 8
+
+    # The best candidate must improve the summed squared uncertainty of untagged
+    # survivors by 20 % for its detour. Below that, flying on is cheaper.
+    min_value: 0.20
+
+    replan_period_s: 1.0
+    max_candidates: 24
+
+    # Detection, not depth, is the binding range: 3.5 m is where a 1.7 m person at
+    # fx=440 px still fills enough of the frame for the detector's 0.95 recall.
+    max_detect_range_m: 3.5
+    max_useful_range_m: 5.0
+
+    # Pose uncertainty is the floor on any observation's total sigma. 6 cm is what the
+    # EKF reports in good conditions (see roxx_state_fusion).
+    sigma_pose_m: 0.06

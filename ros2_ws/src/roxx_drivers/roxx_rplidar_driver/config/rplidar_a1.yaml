@@ -1,0 +1,33 @@
+# ROXX AirMouse — RPLIDAR A1M8.
+#
+# The A1M8 is a 5.5 Hz, 1-degree, 0.15-12 m 2D LIDAR. It is the only sensor that sees
+# a wall regardless of lighting, texture or a person's clothing, which is why the
+# scored grid and the scan matcher are both built on it.
+roxx_rplidar:
+  ros__parameters:
+    serial_port: /dev/roxx-lidar        # stable udev symlink; see hardware/udev/
+    motor_pwm: 512                       # ~70% duty -> 5.5 Hz
+    frame_id: rplidar_link
+
+    # Prop-guard radius 0.17 m + 0.13 m of downwash margin. Below this the LIDAR sees
+    # the drone's own wash on the floor, which grows an obstacle ring that follows the
+    # aircraft and eventually makes Nav2 think it is in collision with itself.
+    self_filter_radius_m: 0.30
+
+    # At 8 m two adjacent 1-degree beams are 14 cm apart -- wider than a door jamb, so
+    # a return that far away cannot resolve anything the planner cares about.
+    max_useful_range_m: 8.0
+
+    # Median-of-3. Larger eats the two-beam edges that define a 1 m doorway.
+    median_window: 3
+
+    # 3 beam-widths of disagreement at 4 m = 0.20 m.
+    neighbor_jump_m: 0.20
+
+    # One revolution takes 0.18 s; above 0.35 rad/s the first and last beams are more
+    # than 3.6 degrees apart and the scan is smeared. Flagged rather than de-skewed:
+    # Cartographer does the de-skewing properly with the full pose.
+    max_yaw_rate_rad_s: 0.35
+
+    min_confidence: 0.35
+    publish_raw: true

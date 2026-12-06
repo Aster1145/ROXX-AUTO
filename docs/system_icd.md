@@ -4,7 +4,7 @@
 `tools/run_all_tests.sh` fails if this file is stale, so a topic cannot be added to
 the code without appearing here, and this file cannot claim a topic the code lacks.
 
-56 topics, 49 publisher endpoints, 44 subscriber endpoints.
+56 topics, 50 publisher endpoints, 44 subscriber endpoints.
 
 ## Frames
 
@@ -37,7 +37,7 @@ The single source of truth is `ros2_ws/src/roxx_bringup/config/global_frames.yam
 | `/roxx/cmd_vel` | geometry_msgs::msg::TwistStamped | *(none in repo)* | Nav2 controller (via velocity_smoother) |
 | `/roxx/cmd_vel_landing` | geometry_msgs::msg::TwistStamped | `roxx_landing_ctrl` | layer5_precision_landing |
 | `/roxx/downward/image_checked` | sensor_msgs::msg::Image | `roxx_downward_cam` | roxx_drivers |
-| `/roxx/downward/image_raw` | sensor_msgs::msg::Image | *(none in repo)* | IMX708 capture (libcamera_ros / v4l2_camera) |
+| `/roxx/downward/image_raw` | Image | `v4l2_capture` | roxx_drivers |
 | `/roxx/downward/lock_exposure` | std_msgs::msg::Bool | `roxx_downward_cam` | roxx_drivers |
 | `/roxx/downward/reason` | std_msgs::msg::String | `roxx_downward_cam` | roxx_drivers |
 | `/roxx/downward/usable` | std_msgs::msg::Bool | `roxx_downward_cam` | roxx_drivers |
@@ -97,7 +97,7 @@ The single source of truth is `ros2_ws/src/roxx_bringup/config/global_frames.yam
 | `/roxx/altitude/fused` | std_msgs::msg::Float32 | `roxx_landing_ctrl` | layer5_precision_landing |  |
 | `/roxx/altitude/fused` | std_msgs::msg::Float32 | `roxx_mission_manager` | layer6_nav_planning |  |
 | `/roxx/cmd_vel` | geometry_msgs::msg::TwistStamped | `roxx_optflow_tof` | roxx_drivers | external source |
-| `/roxx/downward/image_raw` | sensor_msgs::msg::Image | `roxx_downward_cam` | roxx_drivers | external source |
+| `/roxx/downward/image_raw` | Image | `roxx_downward_cam` | roxx_drivers |  |
 | `/roxx/exploration/frontier_count` | std_msgs::msg::Int32 | `roxx_mission_manager` | layer6_nav_planning |  |
 | `/roxx/exploration/next_frontier` | geometry_msgs::msg::PoseStamped | `roxx_nbv` | layer4_exploration |  |
 | `/roxx/landing/landed` | std_msgs::msg::Bool | `roxx_mission_manager` | layer6_nav_planning |  |

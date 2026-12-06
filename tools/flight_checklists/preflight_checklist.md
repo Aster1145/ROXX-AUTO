@@ -16,7 +16,7 @@ nothing. A crash costs −50 and the airframe.
 
 - [ ] `tools/run_all_tests.sh` → `failed: 0`. Note the printed pass count: ______
 - [ ] `./tools/run_offline_mission.sh` → `TOTAL 600.0 / 600`
-- [ ] `bash ros2_ws/build_all.sh` (or colcon) completes with no `Failed` package
+- [ ] `ros2_ws/build_all.sh` completes with no `Failed` package and reports every documented executable present
 - [ ] `ros2 pkg list | grep roxx_` shows **every** package in the layer table (README §Layer map).
       Missing: ______
 - [ ] `python3 tools/gen_urdf.py --check` → `up to date` (the camera mount in the TF tree

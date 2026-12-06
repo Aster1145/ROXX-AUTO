@@ -31,6 +31,7 @@ install(TARGETS roxx_downward_cam_node image_quality
         INCLUDES DESTINATION include)
 install(DIRECTORY include/ DESTINATION include)
 install(DIRECTORY config DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS scripts/v4l2_capture.py DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   # Plain g++, no gtest: the suite is a self-contained main() so that
@@ -39,6 +40,11 @@ if(BUILD_TESTING)
   add_executable(test_image_quality test/test_image_quality.cpp src/quality.cpp)
   target_include_directories(test_image_quality PRIVATE include)
   add_test(NAME test_image_quality COMMAND test_image_quality)
+
+  # The YUYV converter: a camera is not required, and the interesting failure (U and V
+  # swapped) produces an image that looks fine.
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(test_v4l2_capture test/test_v4l2_capture.py)
 endif()
 
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)

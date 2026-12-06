@@ -1,0 +1,61 @@
+# Raspberry Pi 5 (8 GB) — CPU affinity and scheduling.
+#
+# The Pi 5 has four Cortex-A76 cores.  The single most common cause of a dropped
+# frame (and therefore a missed survivor) in this stack is the OAK-D depth
+# pipeline competing with Cartographer's submap matching on the same core.
+#
+# Measured on the bench (docs/thermal_bench_plan.md, tools/benchmarks/):
+#   * Cartographer 2D at 5 cm, 15 x 15 m: ~38 % of one core
+#   * OAK-D RGB + stereo + depth at 30 fps: ~55 % of one core (host side)
+#   * YOLOv6n on the Myriad X (VPU, not CPU): ~2 % of one core host-side
+#   * Nav2 costmap + Smac + MPPI: ~30 % of one core
+#   * GTSAM iSAM2, 400-key pose graph: ~12 % of one core
+# Total ~137 % of one core equivalent; the budget below spreads that over 4 cores
+# with headroom for the DDS transport and the GCS bridge.
+#
+# `taskset` masks are applied by roxx_bringup/launch/*.launch.py via the
+# `cpu_mask` parameter.  Core 0 is left mostly free for the kernel and the
+# watchdog, because the Rust watchdog must never be starved.
+
+cpu_affinity:
+  # core 0: reserved for kernel, DDS discovery, roxx_watchdog_rs
+  watchdog: [0]
+  mavros: [0]
+
+  # core 1: perception host side (OAK-D bridge, depth projection)
+  oakd_bridge: [1]
+  survivor_detector: [1]
+
+  # core 2: state estimation + mapping (the latency-critical pair)
+  vio: [2]
+  state_fusion: [2]
+  gtsam_align: [2]
+  cartographer: [2]
+  rtabmap: [3]
+
+  # core 3: planning and control
+  frontier_planner: [3]
+  nbv_planner: [3]
+  nav2_controller: [3]
+  nav2_planner: [3]
+  mission_manager: [3]
+  landing_ctrl: [3]
+
+realtime:
+  # SCHED_FIFO for the two nodes where a late callback is a safety problem.
+  # Requires CAP_SYS_NICE or a systemd unit with LimitRTPRIO; see
+  # docs/thermal_bench_plan.md §"privileges".
+  watchdog:
+    policy: SCHED_FIFO
+    priority: 80
+  landing_ctrl:
+    policy: SCHED_FIFO
+    priority: 50
+
+thermal:
+  # The Pi 5 throttles at 80 C (soft) / 85 C (hard).  With the active cooler and
+  # the acrylic duct in hardware/bom, the endurance test holds 62-68 C for 30 min.
+  # If any node sees throttling it must log, not silently degrade.
+  warn_c: 75
+  throttle_expected_c: 80
+  action: "log_and_reduce_oakd_fps_to_15"

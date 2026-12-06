@@ -1,0 +1,91 @@
+# ROXX AirMouse — QoS profiles.
+#
+# Why this file exists: the default ROS 2 QoS for a subscriber is VOLATILE with
+# depth 10.  For a late-joining GCS that is wrong in two ways at once -- it misses
+# the survivor tags published before it connected, and 10 samples of a bagged
+# /map is a dropped frame on a Pi 5.  Getting this wrong loses the 50-point GCS
+# display criterion for reasons nobody would ever find at the field.
+#
+# Profiles are named here and referenced by roxx_bringup launch files.
+
+profiles:
+
+  # --- sensor streams: best effort, keep the newest sample -------------------
+  sensor_best_effort:
+    reliability: best_effort
+    durability: volatile
+    history: keep_last
+    depth: 1
+    # Used by: /scan, /oakd/rgb/image_raw, /oakd/stereo/image_raw, /imu/data
+    # Rationale: a dropped lidar scan is better than a stale one; for a 10 Hz
+    # 360-degree scan at 0.45 m/s, 100 ms is 45 mm of motion.
+
+  # --- odometry and pose chains: reliable, shallow ---------------------------
+  odometry:
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 5
+    # Used by: /roxx/odom/vio, /roxx/odom/lidar, /roxx/odom/fused, /tf
+
+  # --- the map: reliable + transient local --------------------------------
+  map_latched:
+    reliability: reliable
+    durability: transient_local
+    history: keep_last
+    depth: 1
+    # Used by: /map (occupancy), /roxx/map/grid (1 m reference grid)
+    # DURABILITY: transient_local means a GCS that connects at T+20 min instantly
+    # receives the current map.  Without this, criterion 3 (GCS map display,
+    # 50 marks) depends on the GCS being up before the drone takes off.
+
+  # --- survivor tags: reliable + transient local --------------------------
+  survivor_latched:
+    reliability: reliable
+    durability: transient_local
+    history: keep_last
+    depth: 6
+    # Used by: /roxx/survivor/tagged
+    # depth 6 = the scoring cap; a late GCS gets all six tags immediately.
+    # This is the single cheapest 240-point insurance policy in the stack.
+
+  # --- mission events: reliable + transient local -------------------------
+  mission_events:
+    reliability: reliable
+    durability: transient_local
+    history: keep_last
+    depth: 20
+    # Used by: /roxx/health, /roxx/mission/state, /roxx/watchdog/state
+
+  # --- commands to the flight controller: reliable, no history -------------
+  actuator_command:
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 1
+    # Used by: /mavros/setpoint_velocity/cmd_vel, /roxx/landing/cmd
+    # NEVER transient_local: a latched velocity setpoint would be re-delivered to
+    # a reconnecting autopilot and could command motion from a stale message.
+
+topics:
+  # Explicit mapping so nothing relies on defaults. Mirrors docs/system_icd.md.
+  /scan:                     sensor_best_effort
+  /imu/data:                 sensor_best_effort
+  /oakd/rgb/image_raw:       sensor_best_effort
+  /oakd/stereo/image_raw:    sensor_best_effort
+  /oakd/points:              sensor_best_effort
+  /roxx/odom/vio:            odometry
+  /roxx/odom/lidar:          odometry
+  /roxx/odom/fused:          odometry
+  /tf:                       odometry
+  /tf_static:                map_latched
+  /map:                      map_latched
+  /roxx/map/grid:            map_latched
+  /roxx/survivor/tagged:     survivor_latched
+  /roxx/survivor/detections: sensor_best_effort
+  /roxx/health:              mission_events
+  /roxx/mission/state:       mission_events
+  /roxx/watchdog/state:      mission_events
+  /roxx/exploration/frontier_target: odometry
+  /roxx/landing/target:      odometry
+  /mavros/setpoint_velocity/cmd_vel: actuator_command

@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>roxx_interfaces</name>
+  <version>0.9.0</version>
+  <description>
+    Message, service and action definitions shared by the ROXX AirMouse stack.
+    This is the single source of truth for the global contracts described in
+    docs/system_icd.md: survivor tags, frontier targets, landing targets, health
+    telemetry and the mission-mode / origin-anchor / RTH services.
+  </description>
+  <maintainer email="roxx@nidar.local">ROXX Team</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>rosidl_default_generators</buildtool_depend>
+
+  <depend>std_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>builtin_interfaces</depend>
+
+  <exec_depend>rosidl_default_runtime</exec_depend>
+  <member_of_group>rosidl_interface_packages</member_of_group>
+
+  <test_depend>ament_lint_auto</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

@@ -1,0 +1,107 @@
+# ROXX AirMouse — global frame conventions (aruco_origin = 0,0,0)
+#
+# This file is the authority for every transform in the stack.  It is loaded by
+# every launch file and asserted at start-up by `roxx_state_fusion`, which refuses
+# to publish a map if the chain does not resolve.  A wrong frame convention is the
+# most expensive class of bug in this project: it silently moves every survivor tag
+# by up to a metre, which is the difference between 40 marks and 0 per survivor.
+#
+# Conventions (REP-103 + REP-105 augmented for a GPS-denied arena):
+#   * metres, radians, right-handed
+#   * `map`     : the arena frame. Origin is the ArUco marker centre at (0,0,0).
+#                 +X is the exit direction (out of the arena), +Y is to the left of
+#                 that when facing +X, +Z is up.  Anchored once per mission by
+#                 roxx_marker_detector/aruco_origin_anchor, then frozen.
+#   * `odom`    : continuous, drift-prone VIO frame. Origin is wherever VIO booted.
+#                 Only `map -> odom` is published (by GTSAM), never the reverse.
+#   * `base_link`: drone centre of mass, +X forward, +Y left, +Z up.
+#   * `oakd_link`: OAK-D Lite RGB optical centre. +X right, +Y down, +Z forward
+#                 (optical convention). Use the `_optical` tf suffix for clarity;
+#                 the plain link carries the REP-103 body orientation of the housing.
+#   * `rplidar_link`: RPLIDAR A1 scan centre. 2D scan published in
+#                 `rplidar_link`; the driver rotates it to REP-103 internally, so the
+#                 scan frame follows body convention (+X forward, +Y left, yaw CCW).
+#   * `tf_prefixless`: no prefix. One drone, one arena, one map.
+
+roxx_frames:
+  map: "map"
+  odom: "odom"
+  base: "base_link"
+  camera: "oakd_link"
+  camera_optical: "oakd_link_optical"
+  lidar: "rplidar_link"
+  downward_cam: "down_cam_link"
+  tof: "tof_link"
+  imu: "imu_link"
+
+  # --- static transforms (installed by roxx_drone.urdf.xacro, restated here so the
+  # --- config is self-describing and reviewable without reading xacro) ----------
+  static_transforms:
+    # Camera housing: 100 mm forward, 20 mm left, 30 mm up from the CoM.
+    # 15 deg down-tilt so that a 1.6 m survivor's feet stay in frame from 1 m to
+    # 4.5 m altitude-band range -- the tilt is a mission requirement, not a
+    # mechanical afterthought (see docs/trl2_architecture.md S4).
+    - parent: base_link
+      child: oakd_link
+      translation: [0.100, 0.020, 0.030]
+      rpy_deg: [0.0, -15.0, 0.0]
+
+    # Optical frame is a fixed rotation from the housing frame: +X right,
+    # +Y down, +Z forward (REP-103 optical convention).
+    - parent: oakd_link
+      child: oakd_link_optical
+      translation: [0.0, 0.0, 0.0]
+      rpy_deg: [-90.0, 0.0, -90.0]
+
+    # RPLIDAR A1 on top of the stack, spinning about +Z. Scan is published in
+    # REP-103 body convention (+X forward, yaw CCW), not the raw sensor frame.
+    - parent: base_link
+      child: rplidar_link
+      translation: [0.000, 0.000, 0.055]
+      rpy_deg: [0.0, 0.0, 0.0]
+
+    # Downward Pi camera (precision landing primary, optflow backup).
+    - parent: base_link
+      child: down_cam_link
+      translation: [0.020, 0.000, -0.045]
+      rpy_deg: [0.0, -90.0, 0.0]
+
+    # VL53L1X ToF, downward, offset from the camera so the two do not occlude.
+    - parent: base_link
+      child: tof_link
+      translation: [-0.020, 0.000, -0.045]
+      rpy_deg: [0.0, -90.0, 0.0]
+
+    # Flight-controller IMU (the ArduCopter EKF3 origin).
+    - parent: base_link
+      child: imu_link
+      translation: [0.0, 0.0, 0.0]
+      rpy_deg: [0.0, 0.0, 0.0]
+
+  # --- map origin -----------------------------------------------------------------
+  aruco_origin:
+    # Rule 8.21: the drone enters and exits through the same designated access
+    # point, and the ArUco is mounted flat on the floor of the exit room.  Placing
+    # the marker at the map origin means return-to-origin and autonomous exit are
+    # the same manoeuvre, which halves the number of things that can go wrong at
+    # the end of the mission.
+    marker_origin_xy: [0.0, 0.0]
+    marker_origin_z: 0.0
+    # The frame's +X points along the exit direction.  `apply_yaw` in
+    # SetOriginAnchor rotates the map so this is true regardless of how the drone
+    # happened to be facing when it first saw the marker.
+    align_x_with: "exit_direction"
+    freeze_after_anchor: true       # a drifting origin destroys grid mapping
+
+  # --- arena ----------------------------------------------------------------------
+  arena:
+    size_m: [15.0, 15.0]            # Rule 8.22, hard maximum
+    grid_cell_m: 1.0                # Phase 4D scoring grid
+    corridor_width_m: 1.0
+    room_size_m: [2.0, 2.0]
+    ceiling_m: 2.44                 # 8 ft
+    launch_pad_m: [0.61, 0.61]      # 2 ft x 2 ft
+    # The grid is registered against the map origin; A01 need not contain (0,0),
+    # but in the standard arena the anchor cell does, which makes the GCS overlay
+    # trivially checkable by eye.
+    grid_origin_xy: [-0.5, -0.5]

@@ -1,0 +1,13 @@
+# Change the mission mode.  There is exactly one legal operator-initiated mode
+# change during a scored mission: IDLE -> RUN (the START button).  ABORT is the
+# only other legal call (the safety abort).  Everything else is rejected by
+# roxx_mission_manager and logged as a manual-intervention attempt, because the
+# rulebook treats navigation/map/tagging input as manual intervention (Brief 4).
+
+string mode          # IDLE | RUN | ABORT
+string reason        # free text, logged in the blackbox
+bool operator_ack    # must be true; guards against a stray CLI call
+---
+bool success
+string current_mode
+string message

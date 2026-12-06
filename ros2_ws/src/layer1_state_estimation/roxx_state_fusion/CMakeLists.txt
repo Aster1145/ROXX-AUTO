@@ -1,0 +1,31 @@
+cmake_minimum_required(VERSION 3.16)
+project(roxx_state_fusion CXX)
+if(NOT CMAKE_CXX_STANDARD)
+  set(CMAKE_CXX_STANDARD 17)
+  set(CMAKE_CXX_STANDARD_REQUIRED ON)
+endif()
+if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  add_compile_options(-Wall -Wextra -Wpedantic -O3)
+endif()
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(roxx_interfaces REQUIRED)
+
+add_executable(state_fusion_node src/state_fusion_node.cpp)
+target_include_directories(state_fusion_node PRIVATE src)
+ament_target_dependencies(state_fusion_node
+  rclcpp nav_msgs sensor_msgs geometry_msgs std_msgs tf2_ros roxx_interfaces)
+
+install(TARGETS state_fusion_node DESTINATION lib/${PROJECT_NAME})
+install(DIRECTORY config DESTINATION share/${PROJECT_NAME})
+
+find_package(ament_cmake_gtest REQUIRED)
+ament_add_gtest(test_health_gated_ekf test/test_health_gated_ekf.cpp)
+target_include_directories(test_health_gated_ekf PRIVATE src)
+
+ament_package()

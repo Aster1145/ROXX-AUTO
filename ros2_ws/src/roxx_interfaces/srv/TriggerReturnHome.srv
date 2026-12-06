@@ -1,0 +1,14 @@
+# Command an immediate return-to-origin and land.
+#
+# Allowed callers: roxx_watchdog_rs (battery/link/geofence fail-safes) and the
+# operator's safety abort.  Never called by the mission planner -- the planner
+# transitions to RETURN on its own, so a plan bug cannot be papered over by a
+# manual RTH, and a safety RTH cannot be vetoed by a stuck planner.
+
+std_msgs/Header header
+string reason             # "battery", "link", "geofence", "operator", "stuck", ...
+bool land_on_arrival      # true: RTL then AUTO.LAND; false: RTL then hover
+bool emergency            # true: skip the descent profile, land ASAP
+---
+bool accepted
+string message

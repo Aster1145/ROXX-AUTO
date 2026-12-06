@@ -1,0 +1,73 @@
+# roxx_state_fusion — planar EKF configuration.
+#
+# Mirrors roxx_state_fusion/health_gated_ekf.cpp one-for-one. If you change a gate
+# here, change the corresponding test in test/test_health_gated_ekf.cpp.
+#
+# Frames:  map (arena, ArUco origin) <- odom (VIO, drift-prone) <- base_link
+# Only GTSAM publishes map->odom. This filter publishes odom->base_link.
+
+state_fusion_node:
+  ros__parameters:
+    frequency: 50.0                     # 50 Hz is enough for Nav2 in a 1 m corridor
+    sensor_timeout: 0.20                # a source silent for 200 ms starts decaying
+    two_d_mode: true                    # arena is flat; z comes from the ToF
+    publish_tf: true
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: odom
+    use_sim_time: false
+
+    # --- inputs ---------------------------------------------------------
+    odom0: /roxx/odom/vio
+    odom0_config: [true,  true,  false,
+                   false, false, true,
+                   false, false, false,
+                   false, false, false,
+                   false, false, false]
+    odom0_queue_size: 10
+    odom0_nodelay: true
+    odom0_differential: false
+    odom0_relative: true                # VIO boots at an arbitrary pose
+
+    odom1: /roxx/odom/lidar
+    odom1_config: [true,  true,  false,
+                   false, false, true,
+                   false, false, false,
+                   false, false, false,
+                   false, false, false]
+    odom1_queue_size: 10
+    odom1_differential: false
+    odom1_relative: true
+
+    twist0: /roxx/velocity/optflow
+    twist0_config: [false, false, false,
+                    false, false, false,
+                    true,  true,  false,
+                    false, false, false,
+                    false, false, false]
+    twist0_queue_size: 5
+    twist0_nodelay: true
+
+    imu0: /mavros/imu/data
+    imu0_config: [false, false, false,
+                  false, false, false,
+                  false, false, false,
+                  false, false, true,      # yaw rate only; attitude comes from VIO
+                  false, false, false,
+                  false, false, false]
+    imu0_remove_gravitational_acceleration: false
+
+    # --- covariance overrides -------------------------------------------
+    # The health gate multiplies these at runtime; these are the *healthy* values.
+    vio_covariance_xy: 0.0004
+    lidar_covariance_xy: 0.0025
+    optflow_covariance_xy: 0.0100
+
+    # --- health gate (see health_gated_ekf.cpp) -------------------------
+    gate_suspect_nis: 12.0
+    gate_reject_nis: 200.0
+    gate_healthy_nis: 4.0
+    gate_max_innovation_m: 2.0
+    gate_re_trust_s: 1.0
+    gate_max_inflation: 25.0

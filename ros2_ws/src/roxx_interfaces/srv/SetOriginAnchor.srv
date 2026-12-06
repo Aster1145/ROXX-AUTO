@@ -1,0 +1,18 @@
+# Fix the map/world origin.  Called once per mission by
+# roxx_marker_detector/aruco_origin_anchor once the nested ArUco has been seen
+# from close enough to trust, and by the operator only during setup (never during
+# a scored run -- see Brief 4: "no waypoint adjustment, no localisation
+# correction").
+
+# Anchor mode:
+#   "aruco"       use the marker pose in this request
+#   "launch_pad"  use the current VIO pose as (0,0,0)
+#   "manual"      use the explicit fields below (bench testing only)
+string mode
+geometry_msgs/Pose anchor_pose        # marker or launch pose, "odom" frame
+float32 position_uncertainty_m
+bool apply_yaw                        # align map +X with the exit direction
+---
+bool success
+geometry_msgs/Pose applied_pose       # what the map origin became, "map" frame
+string message

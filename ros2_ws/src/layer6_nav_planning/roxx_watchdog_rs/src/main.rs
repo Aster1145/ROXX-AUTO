@@ -10,8 +10,9 @@
 //!   a DDS participant and a thread pool with the thing it is watching.  When
 //!   Cartographer runs out of memory in a 15 m maze (it does), it takes the watchdog
 //!   with it.  This binary has its own address space, its own heap, and no DDS.
-//! * **Latency.** The Pi 5 is doing VIO, YOLO host-side NMS, Cartographer, Nav2 and
-//!   GTSAM on four cores.  A deadline miss in a Python node is measured in *seconds*;
+//! * **Latency.** The Q6A is doing VIO, YOLO host-side NMS, Cartographer, Nav2 and
+//!   GTSAM across a tri-cluster CPU (1 A78 prime, 3 A78, 4 A55).  A deadline miss in a
+//!   Python node is measured in *seconds*;
 //!   here the decision loop is a `loop { }` with no allocations and no async runtime.
 //! * **Auditability.** A competition safety officer can read this file end to end in
 //!   ten minutes and see every path to a motor stop.  The same cannot be said of a

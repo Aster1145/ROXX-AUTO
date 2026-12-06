@@ -1,10 +1,10 @@
 // roxx_rplidar_driver/scan_filter.cpp
 //
-// Turns a raw RPLIDAR A1M8 scan into one the rest of the stack can trust.
+// Turns a raw RPLIDAR C1 scan into one the rest of the stack can trust.
 //
 // WHY A FILTER AT ALL
 // -------------------
-// The A1M8 is a 200-odd-rupee-tier spinning LIDAR in an arena full of moving people.
+// The C1 is a consumer-tier spinning LIDAR in an arena full of moving people.
 // Its failure modes are well known and each of them can cost score:
 //
 // 1. **Speckle / dropouts.**  A dark, glossy panel (the arena walls are often painted
@@ -24,10 +24,10 @@
 //    persistent ring of short returns at 0.2-0.6 m. Left in, the costmap grows an
 //    obstacle layer around the drone that follows it everywhere, and Nav2 eventually
 //    declares the robot in collision with itself. Cutting everything under
-//    `self_filter_radius_m` (which must exceed the prop-guard radius) is the fix.
+//    `self_filter_radius_m` (which must exceed the duct half-extent) is the fix.
 //
-// 4. **Stale beams during rotation.**  The A1M8 scans at 5.5 Hz; at 0.9 rad/s yaw
-//    rate the 0.18 s of a full revolution covers 9 deg, so the first and last beams
+// 4. **Stale beams during rotation.**  The C1 scans at 10 Hz; at 0.9 rad/s yaw
+//    rate the 0.10 s of a full revolution covers 5 deg, so the first and last beams
 //    are not from the same world. Rather than de-skew (which needs the full pose at
 //    sub-scan resolution and Cartographer already does it), this filter *flags* it:
 //    the scan is published with a quality flag, and the grid extractor drops a
@@ -35,8 +35,8 @@
 //
 // WHY HOST-SIDE AND NOT ON THE SENSOR
 // -----------------------------------
-// The A1M8's own firmware can filter, but its thresholds are fixed and coarse. Doing
-// it on the Pi means the thresholds can be tuned per-arena during the 5-minute setup
+// The C1's own firmware can filter, but its thresholds are fixed and coarse. Doing
+// it on the companion computer means the thresholds can be tuned per-arena during the 5-minute setup
 // window, which is exactly when the arena lighting is what it is and not what the
 // datasheet assumed.
 
@@ -52,11 +52,12 @@ namespace roxx_rplidar
 struct ScanFilterParams
 {
   /// Anything closer than this is almost certainly the airframe itself.
-  /// 0.30 m = prop-guard radius (0.17 m) + 0.13 m of wash margin.
+  /// 0.30 m = 300 mm duct half-extent (0.150 m) + 0.15 m of wash margin.
+  /// Kept in step with tools/roxx_airframe.py by tools/test_airframe.py.
   double self_filter_radius_m{0.30};
 
-  /// Beyond this the angular resolution makes a return a guess. A1M8 is 1 deg, so at
-  /// 8 m two adjacent beams are 14 cm apart: wider than a doorway jamb.
+  /// Beyond this the angular resolution makes a return a guess. The C1 is 0.72 deg,
+  /// so at 10 m two adjacent beams are 12.6 cm apart: wider than a doorway jamb.
   double max_useful_range_m{8.0};
 
   /// Median-of-N window (must be odd). 3 removes single-beam speckle without eating
@@ -64,12 +65,12 @@ struct ScanFilterParams
   int median_window{3};
 
   /// Reject a beam if it disagrees with the median of its neighbours by more than
-  /// this. At 4 m the beam spacing is 7 cm, so 0.20 m is ~3 beams' worth of
+  /// this. At 4 m the 0.72 deg beam spacing is 5 cm, so 0.15 m is ~3 beams' worth of
   /// disagreement: beyond that it is not the same surface.
-  double neighbor_jump_m{0.20};
+  double neighbor_jump_m{0.15};
 
-  /// How much yaw rate makes a 5.5 Hz scan unusable without de-skewing.
-  /// 0.35 rad/s -> 3.6 deg of smear over one revolution, i.e. 25 cm at 4 m.
+  /// How much yaw rate makes a 10 Hz scan unusable without de-skewing.
+  /// 0.35 rad/s -> 2.0 deg of smear over one revolution, i.e. 14 cm at 4 m.
   double max_yaw_rate_rad_s{0.35};
 };
 

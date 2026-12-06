@@ -34,10 +34,10 @@ the mathematics closes. It is not a flight.
 |---|---|---|---|
 | VIO geometry (`roxx_vio`) | 14 | yes | no real rolling shutter, no texture-poor corridor, no IMU saturation |
 | Health-gated EKF (`roxx_state_fusion`) | 13 | yes | NIS gates are exercised on synthetic innovations, not on a VIO that drifts the way real VIO drifts at the end of a 1 m corridor |
-| LIDAR filter + normalisation | 14 + 12 | yes | a real A1M8 at 5.5 Hz with a dirty window |
+| LIDAR filter + normalisation | 14 + 12 | yes | a real C1 at 10 Hz with a dirty window |
 | Scan matcher | 12 | yes | a corridor with a single flat wall (the degenerate case) is covered analytically in `observability_threshold`, not flown |
 | GTSAM anchor | 10 | yes | GTSAM itself is a stub-level integration here (see below) |
-| Grid extractor | — | via artifact/wiring checks | pass-through detection through a 1.0 m doorway at 0.75 m altitude is a *geometric* claim: 15° down-tilt, band 0.14 m at 1.4 m range |
+| Grid extractor | — | via artifact/wiring checks | pass-through detection through a 1.0 m doorway at 0.75 m altitude is a *geometric* claim: flat mount (0° tilt, per the CAD), band 0.14 m at 1.4 m range |
 | Survivor dedup | 22 | yes | a survivor behind furniture, seen once, from one angle |
 | Frontier + FUEL TSP | 11 | yes | corridor dead-ends that require backing out |
 | NBV (`observation_value`) | PASS | yes | real depth noise texture; uses the σ model from the OAK-D bench |
@@ -87,3 +87,10 @@ Each has a pass criterion that can fail, and a place for the number.
 | 8 | Watchdog: kill telemetry mid-flight | `return_home` at 3 s ± 0.2, `land_in_place` at 8 s ± 0.4 | `docs/reports/watchdog.md` |
 | 9 | GCS on the operator's own device | page loads, tags visible, 1 Hz republish survives a browser refresh 10 min in | `docs/reports/gcs.md` |
 | 10 | Full mission rehearsal | ≥ 5 of 6 survivors, exit within 900 s, no contact | `docs/reports/mission_rehearsal_N.md` |
+| 11 | LIDAR scan-plane height, tape measure to the beam | deck-to-beam 59.4 mm ± 2; **no shadow in a full 360° sweep** with the aircraft tilted ±5° | `docs/reports/lidar_bench.md` |
+| 12 | OAK-D optical-face offset and tilt | face 73.9 mm forward of the airframe centre ±2, tilt 0° ±1; a plumb line at 2.0 m ground range lands where `pixel_to_world` says within 0.05 m | `docs/reports/marker_bench.md` |
+
+Tests 11 and 12 exist because these two numbers were wrong in the repository for a whole
+revision, and nothing on the bench would have said so. The CAD fixes what the *design*
+is; only a tape measure fixes what the *build* is. Both are cheap, and a 5 mm error in
+either is a rotated blind wedge or a 0.2 m mis-tag at survey range.

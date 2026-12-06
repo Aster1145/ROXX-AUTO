@@ -19,7 +19,7 @@
 //    drone does not need to come back to its current position after the last
 //    frontier; a closed tour would add a phantom return leg and bias the ordering.
 //
-// 3. **Full TSP / OR-Tools.**  Better optimum, 100x the CPU, and on a Pi 5 sharing
+// 3. **Full TSP / OR-Tools.**  Better optimum, 100x the CPU, and on a Q6A sharing
 //    cores with Cartographer it is not worth it for <= 24 nodes.
 //
 // Complexity is O(n^2) per 2-opt pass with n <= 24, i.e. microseconds.  The tour is

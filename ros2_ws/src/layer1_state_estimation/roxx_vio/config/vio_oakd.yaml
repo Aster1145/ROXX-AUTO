@@ -10,13 +10,16 @@ stereo_vio_node:
     base_frame: base_link
     camera_frame: oakd_link
 
-    # Mount, mirrored from global_frames.yaml. If these disagree with the TF tree, every
-    # feature is projected to the wrong place and VIO drifts in a bias that looks like
-    # a bad IMU.
-    mount_offset_x: 0.100
-    mount_offset_y: 0.020
-    mount_offset_z: 0.030
-    mount_pitch_deg: 15.0
+    # Mount, MEASURED from Final Drone Assembly.stl and mirrored from
+    # global_frames.yaml. If these disagree with the TF tree, every feature is projected
+    # to the wrong place and VIO drifts in a bias that looks like a bad IMU.
+    #   optical face 73.9 mm forward (CAD +Y is forward), body centre 39.6 mm up,
+    #   flat -- the 91 x 28 mm face has no tilt.
+    # These were 0.100 / 0.020 / 0.030 with 15 deg of pitch, from a previous airframe.
+    mount_offset_x: 0.0739
+    mount_offset_y: 0.0
+    mount_offset_z: 0.0396
+    mount_pitch_deg: 0.0
 
     # Do not publish odom->base_link: the EKF owns that transform.
     publish_tf: false

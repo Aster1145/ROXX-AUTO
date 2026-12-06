@@ -18,7 +18,7 @@
 //
 // The alternative -- one implementation, used from both languages via a binding --
 // was rejected because the GTSAM factor graph must not call into Python at 15 Hz on a
-// Pi 5.  Documenting the duplication and pinning it with a test is the honest
+// Q6A.  Documenting the duplication and pinning it with a test is the honest
 // compromise, and the test is the thing that keeps it honest.
 
 #include <cmath>

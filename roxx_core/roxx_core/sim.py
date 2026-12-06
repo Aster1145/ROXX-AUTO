@@ -487,13 +487,13 @@ def _simulate_detection(
     person_height_m: float = 1.60,
     max_detect_range_m: float = 4.5,
     altitude_m: float = 0.75,
-    pitch_down_deg: float = 15.0,
+    pitch_down_deg: float = 0.0,
 ) -> Optional[Tuple[float, float]]:
     """Simulate OAK-D + YOLO + depth projection for one survivor.
 
     Runs the *same* forward model the FLIR/OAK-D would: project the survivor's
     feet (and head) through :func:`roxx_core.survivor.world_to_pixel` using the
-    full 6-DoF camera pose (mount offset, yaw, 15 deg down-tilt), reject anything
+    full 6-DoF camera pose (mount offset, yaw, and the flat 0 deg mount tilt), reject anything
     outside the image, then corrupt the depth with range-dependent stereo noise
     and invert with :func:`roxx_core.survivor.pixel_to_world`.
 
@@ -529,7 +529,7 @@ def _simulate_detection(
         return 0 <= u < K.width and 0 <= v < K.height
 
     if not _in_image(u_f, v_f):
-        # feet may be below the frame at long range with a 15 deg tilt; the
+        # feet may be below the frame at long range, even with a flat mount; the
         # detector can still fire on the visible torso, so accept if the torso
         # centre is inside the image and the feet are only slightly outside.
         if ph is None or not _in_image(ph[0], ph[1]):

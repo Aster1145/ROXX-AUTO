@@ -49,10 +49,21 @@ class CameraMount:
     disagree with the URDF about where the camera is.
     """
 
-    forward_m: float = 0.100
-    left_m: float = 0.020
-    up_m: float = 0.030
-    pitch_down_rad: float = math.radians(15.0)
+    # MEASURED from Final Drone Assembly.stl, where the OAK-D Lite is modelled:
+    #   X -45.50..45.68 (91.18)  Y +55.96..+73.90 (17.95)  Z +55.40..+83.80 (28.40)
+    # matching the OAK-D Lite's 91 x 17.5 x 28 mm within 0.5 mm.
+    #   optical face   73.9 mm forward of the centre (CAD +Y is forward)
+    #   body centre    39.6 mm above the deck
+    #   tilt           0 -- the 91 x 28 mm face is flat and faces +Y
+    #
+    # These were 0.100 / 0.020 / 0.030 with 15 deg of down-tilt, inherited from a
+    # previous airframe. The mismatch mattered: the detector rendered a detection with
+    # one camera and inverted it with another, putting observations 0.25 m off at 3 m
+    # range. `test_projection_is_robust_to_mixed_pixels` is what catches it.
+    forward_m: float = 0.0739
+    left_m: float = 0.0
+    up_m: float = 0.0396
+    pitch_down_rad: float = 0.0
 
     @classmethod
     def from_dict(cls, d: dict) -> "CameraMount":
@@ -175,6 +186,7 @@ class DepthProjector:
             altitude_m=altitude_m,
             forward_offset_m=self.mount.forward_m,
             left_offset_m=self.mount.left_m,
+            up_offset_m=self.mount.up_m,
             pitch_down_rad=self.mount.pitch_down_rad,
         )
         # The bottom-centre pixel is where the survivor's feet meet the floor; that is
@@ -220,6 +232,7 @@ class DepthProjector:
             pose_xy, yaw_rad, altitude_m=altitude_m,
             forward_offset_m=self.mount.forward_m,
             left_offset_m=self.mount.left_m,
+            up_offset_m=self.mount.up_m,
             pitch_down_rad=self.mount.pitch_down_rad,
         )
         proj = world_to_pixel((x, y, 0.0), cam, self.K)

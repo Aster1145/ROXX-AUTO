@@ -27,9 +27,9 @@ controller's own model belong to the airframe package, and putting them here wou
 two places to edit the same drone.
 
 The rotor links are present as *frames only*, because `roxx_landing_ctrl` needs the
-airframe's half-extent (0.17 m) to decide whether the pad is under the propellers or under
-the pads, and a number that lives only in a C++ constant cannot be checked against the
-hardware.
+airframe's half-extent to decide whether the pad is under the propellers or under the
+pads, and a number that lives only in a C++ constant cannot be checked against the
+hardware. The half-extent is read from `tools/roxx_airframe.py` -- never typed here.
 """
 
 from __future__ import annotations
@@ -45,6 +45,8 @@ OUT = ROOT / "hardware" / "urdf" / "roxx_x4.urdf"
 
 sys.path.insert(0, str(ROOT / "ros2_ws" / "src" / "roxx_bringup" / "launch"))
 from static_frames_publisher import load_frames, transforms_from_config  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools"))
+from roxx_airframe import AIRFRAME  # noqa: E402
 
 HEADER = """<?xml version="1.0"?>
 <!--
@@ -98,14 +100,15 @@ def build() -> str:
         if name and name not in links:
             links.append(name)
 
-    # Rotor frames: positions are the airframe's, distances only, and they exist so that
-    # the landing controller's half-extent can be checked against a drawing.
-    half = 0.17
+    # Rotor frames: the motor positions, from tools/roxx_airframe.py. These used to be
+    # placed at `half_extent` -- the duct wall -- which is not where a motor is. A
+    # 234 mm motor diagonal is 82.7 mm per axis, not 150 mm.
+    off = AIRFRAME.motor_offset_mm / 1000.0
     rotors = {
-        "rotor_fl": (half, half, 0.045),
-        "rotor_fr": (half, -half, 0.045),
-        "rotor_rl": (-half, half, 0.045),
-        "rotor_rr": (-half, -half, 0.045),
+        "rotor_fl": (off, off, 0.045),
+        "rotor_fr": (off, -off, 0.045),
+        "rotor_rl": (-off, off, 0.045),
+        "rotor_rr": (-off, -off, 0.045),
     }
     for name in rotors:
         links.append(name)

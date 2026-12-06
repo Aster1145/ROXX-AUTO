@@ -201,13 +201,19 @@ class CameraPose:
 
     ``yaw_rad`` is the heading of the optical axis measured CCW from map +X.
     ``pitch_rad`` is the **downward** tilt of the optical axis from horizontal;
-    0 is a level camera, positive looks at the floor.  The OAK-D Lite is mounted
-    on a fixed 15 deg down-tilt in ``roxx_drone.urdf.xacro``.
+    0 is a level camera, positive looks at the floor.  The OAK-D Lite on this
+    airframe is mounted FLAT on the front face of the electronics box -- pitch 0.
+
+    This used to default to 15 degrees of down-tilt, which came from an earlier
+    airframe's URDF.  Measured against the CAD (``radax box.stl``: the camera sits on
+    the box's vertical front face at Y = -48 mm), there is no tilt at all.  The
+    difference is not cosmetic: at 2.5 m ground range a 15 deg error moves the look
+    point 0.67 m vertically, so every survivor tag lands on the wrong place.
 
     ``forward_offset_m`` / ``left_offset_m`` / ``height_m`` are the camera mount
-    offsets from the drone centre of mass, i.e. the URDF ``map->oakd_link``
-    translation.  Ignoring the +100 mm forward offset biases every tag 100 mm
-    along the flight direction, which is half a grid cell at 3 m range.
+    offsets from the drone centre of mass, i.e. the URDF ``base_link->oakd_link``
+    translation.  Ignoring the forward offset biases every tag along the flight
+    direction, which is half a grid cell at 3 m range.
     """
 
     x: float
@@ -223,15 +229,23 @@ class CameraPose:
         drone_yaw: float,
         altitude_m: float = 0.75,
         *,
-        forward_offset_m: float = 0.10,
-        left_offset_m: float = 0.02,
-        pitch_down_rad: float = math.radians(15.0),
+        # MEASURED from Final Drone Assembly.stl: the OAK-D Lite optical face is at
+        # CAD Y +73.9, flat (no tilt). Forward is CAD +Y.
+        forward_offset_m: float = 0.0739,
+        left_offset_m: float = 0.0,
+        up_offset_m: float = 0.0396,
+        pitch_down_rad: float = 0.0,
     ) -> "CameraPose":
         c, s = math.cos(drone_yaw), math.sin(drone_yaw)
         return cls(
             x=drone_xy[0] + c * forward_offset_m - s * left_offset_m,
             y=drone_xy[1] + s * forward_offset_m + c * left_offset_m,
-            z=altitude_m,
+            # `altitude_m` is the aircraft's height, but the camera is bolted 39.6 mm
+            # above base_link, so the lens is higher than that. It matters at close
+            # range and at low altitude: 40 mm of un-modelled height over a 1.5 m
+            # ground range is 1.5 deg of look angle, and over the 0.75 m survey height
+            # it is 5% of the camera's height above the floor.
+            z=altitude_m + up_offset_m,
             yaw_rad=drone_yaw,
             pitch_rad=pitch_down_rad,
         )

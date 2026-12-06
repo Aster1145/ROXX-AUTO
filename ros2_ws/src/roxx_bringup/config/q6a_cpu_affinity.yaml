@@ -1,0 +1,95 @@
+# Radxa Dragon Q6A (QCS6490) — CPU affinity and scheduling.
+#
+# The Q6A's CPU is a tri-cluster big.LITTLE, NOT four identical cores:
+#
+#   cluster 0: 1 x Cortex-A78 @ 2.7 GHz   (prime)
+#   cluster 1: 3 x Cortex-A78 @ 2.4 GHz   (performance)
+#   cluster 2: 4 x Cortex-A55 @ 1.9 GHz   (efficiency)
+#
+# The previous build was a Raspberry Pi 5, where "core 0, core 1, core 2, core 3" were
+# interchangeable and a mask was just a hint about which of four equals got the work.
+# Here the mask decides whether a node runs on an A78 or an A55, and an A55 is roughly
+# 2.5x slower per clock. Pinning Cartographer to an A55 does not slow it by a margin; it
+# makes it miss its update period.
+#
+# The single most common cause of a dropped frame (and therefore a missed survivor) in
+# this stack is the OAK-D depth pipeline competing with Cartographer's submap matching.
+# On the Q6A that failure is worse than on the Pi because the penalty for losing the
+# wrong race is a 2.5x slowdown instead of a timeshare.
+#
+# Bench figures below are carried over from the Pi 5 measurements and are therefore
+# *estimates* for the Q6A until docs/thermal_bench_plan.md is re-run on the new board.
+# The A78 clusters are expected to be faster; the estimate is deliberately unchanged so
+# that the re-run has something honest to compare against.
+#
+# `taskset` masks are applied by roxx_bringup/launch/*.launch.py via the `cpu_mask`
+# parameter. The A55 cluster is left for the kernel, the DDS transport and the watchdog,
+# because the Rust watchdog must never be starved -- on an A55 it is starved by default.
+#
+# CPU numbering on QCS6490 Linux: 0 = A78 prime, 1-3 = A78 performance, 4-7 = A55.
+
+cpu_affinity:
+  # A55 cluster: kernel, DDS discovery, roxx_watchdog_rs. The watchdog is not a
+  # throughput task -- it is a 50 Hz deadline task -- so it belongs on a quiet core
+  # rather than sharing a fast one with the mapper.
+  watchdog: [4]
+  mavros: [4]
+
+  # A78 performance: perception host side (OAK-D bridge, depth projection). The Q6A's
+  # NPU can take inference off the CPU entirely, which the Pi 5 could not do without
+  # the Myriad X in the OAK-D; see the note on survivor_detector below.
+  oakd_bridge: [1]
+  survivor_detector: [2]
+
+  # A78 prime + performance: state estimation and mapping, the latency-critical pair.
+  vio: [0]
+  state_fusion: [0]
+  gtsam_align: [1]
+  cartographer: [2]
+  rtabmap: [3]
+
+  # A78 performance, unchanged from the Pi budget: planning and control.
+  frontier_planner: [3]
+  nbv_planner: [3]
+  nav2_controller: [3]
+  nav2_planner: [3]
+  mission_manager: [3]
+  landing_ctrl: [1]
+
+realtime:
+  # SCHED_FIFO for the two nodes where a late callback is a safety problem.
+  # Requires CAP_SYS_NICE or a systemd unit with LimitRTPRIO; see
+  # docs/thermal_bench_plan.md §"privileges".
+  watchdog:
+    policy: SCHED_FIFO
+    # 88, not 80: higher than anything that flies the drone, so when the system is
+    # overloaded the thread that gets scheduled is the one that can stop it. The
+    # launch file uses the same number (roxx_bringup/launch/full_mission.launch.py).
+    priority: 88
+  landing_ctrl:
+    policy: SCHED_FIFO
+    priority: 50
+
+thermal:
+  # The QCS6490 is specified at >= 18 W for light use and >= 24 W full-load, which is
+  # 4-5x the Pi 5's 5-8 W. In a 2.44 m ceiling arena with no airflow beyond the props,
+  # this is the dominant thermal risk in the aircraft -- not the ESCs, and not the OAK-D.
+  #
+  # The QCS6490's throttling points are not the Pi's 80/85 C, and quoting those numbers
+  # for this board would be a guess dressed as a measurement. They are therefore left
+  # unset until the bench run in docs/thermal_bench_plan.md establishes them; what IS
+  # enforced here is the action, which does not depend on the exact trip point.
+  warn_c: 80
+  throttle_expected_c: 90
+  action: "log_and_reduce_oakd_fps"
+
+  # The board needs a 12 V rail at >= 24 W that the old 5 V-only BEC did not provide.
+  # This is a BOM constraint (see hardware/bom/bom.csv, "PDB + 12V/5V dual BEC") and a
+  # pre-flight check, not a runtime one: an undervolted Q6A does not fail loudly, it
+  # drops frames and then browns out mid-mission.
+  supply: "12 V, >= 24 W dedicated rail"
+
+  # Note: the OAK already runs at 15 fps (oakd_pipeline.yaml). If throttling is seen the
+  # first action is the depth stride (oakd_lite.yaml cloud_stride 4 -> 6), not the camera
+  # rate: dropping the camera rate costs detections, dropping the cloud resolution costs
+  # only costmap fidelity.

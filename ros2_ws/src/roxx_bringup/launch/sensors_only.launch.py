@@ -65,7 +65,7 @@ def _launch_setup(context, *args, **kwargs):
         "roxx_rplidar_driver", "rplidar_node",
         name="rplidar",
         parameters=[
-            PathJoinSubstitution([pkg, "config", "rplidar_a1.yaml"]),
+            PathJoinSubstitution([pkg, "config", "rplidar_c1.yaml"]),
             {"serial_port": lidar_device, "use_sim_time": use_sim},
         ],
         output="screen",

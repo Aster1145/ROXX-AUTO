@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Survivor detection node: OAK-D RGB + depth -> tagged survivors on the 1 m grid.
 
-Pipeline (one frame, ~15 Hz on the Pi 5 with YOLOv6n on the Myriad X):
+Pipeline (one frame, ~15 Hz on the Q6A with YOLOv6n -- on the Q6A's own 12 TOPS NPU):
 
     /oakd/rgb/image_raw ──► YOLOv6n (VPU)  ──► boxes  ──┐
     /oakd/stereo/image_raw + /oakd/depth ──► depth  ────┤
@@ -166,9 +166,10 @@ if _HAVE_ROS:                                            # pragma: no cover
             self.declare_parameter("grid_height", 15)
             self.declare_parameter("grid_origin_x", -0.5)
             self.declare_parameter("grid_origin_y", -0.5)
-            self.declare_parameter("mount_forward_m", 0.100)
-            self.declare_parameter("mount_left_m", 0.020)
-            self.declare_parameter("mount_pitch_down_deg", 15.0)
+            self.declare_parameter("mount_forward_m", 0.0739)
+            self.declare_parameter("mount_left_m", 0.0)
+            self.declare_parameter("mount_up_m", 0.0396)
+            self.declare_parameter("mount_pitch_down_deg", 0.0)
             self.declare_parameter("altitude_m", 0.75)
             self.declare_parameter("model_path", "yolov6n_survivor.blob")
 
@@ -184,6 +185,7 @@ if _HAVE_ROS:                                            # pragma: no cover
             mount = CameraMount(
                 forward_m=float(self.get_parameter("mount_forward_m").value),
                 left_m=float(self.get_parameter("mount_left_m").value),
+                up_m=float(self.get_parameter("mount_up_m").value),
                 pitch_down_rad=math.radians(
                     float(self.get_parameter("mount_pitch_down_deg").value)
                 ),

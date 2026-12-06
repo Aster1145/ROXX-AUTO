@@ -3,7 +3,7 @@
 # Why this file exists: the default ROS 2 QoS for a subscriber is VOLATILE with
 # depth 10.  For a late-joining GCS that is wrong in two ways at once -- it misses
 # the survivor tags published before it connected, and 10 samples of a bagged
-# /map is a dropped frame on a Pi 5.  Getting this wrong loses the 50-point GCS
+# /map is a dropped frame on the Q6A.  Getting this wrong loses the 50-point GCS
 # display criterion for reasons nobody would ever find at the field.
 #
 # Profiles are named here and referenced by roxx_bringup launch files.

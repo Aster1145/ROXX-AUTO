@@ -40,13 +40,18 @@ nothing. A crash costs −50 and the airframe.
 - [ ] ArUco origin marker: printed on **matte** paper, flat on the floor, not taped over a
       join. Measure it: 6×6 outer **240.0 mm**, 4×4 inner **100.0 mm**, gap **30 mm**.
       Measured: ______
-- [ ] Mass check: AUW ________ kg (target 1.85, limit 10.0)
+- [ ] Mass check: AUW ________ kg (hull 1.40-1.60, limit 10.0)
 
 ## C. Power and link (T−30 min)
 
-- [ ] Pi 5 boots to the operator prompt in under 60 s with the drone on the bench
-- [ ] Pi 5 thermal: idle under 62 °C with the cooler running. Reading: ______
-- [ ] `ros2 topic hz /scan` → 5.5 Hz ± 0.3
+- [ ] Q6A boots to the operator prompt in under 60 s with the drone on the bench
+- [ ] Q6A thermal: idle under 65 °C with the heatsink fan running. Reading: ______
+- [ ] **12 V rail present at the Q6A connector** under load: ≥ 11.6 V with the OAK-D and
+      NVMe active. An undervolted Q6A does not fail loudly; it drops frames and then
+      browns out mid-mission. This is the check the old 5 V-only rail could not pass
+- [ ] Q6A draws its own BEC channel, not a shared 5 V rail: confirm the harness before
+      the first flight, because a shared rail sags on every motor transient
+- [ ] `ros2 topic hz /scan` → 10.0 Hz ± 0.5 (RPLIDAR C1)
 - [ ] `ros2 topic hz /oak/rgb/image_raw` → 15 Hz ± 1
 - [ ] `ros2 topic hz /roxx/downward/image_raw` → 30 Hz ± 2
 - [ ] `ros2 topic echo /roxx/downward/usable --once` → `data: true` while pointed at the pad

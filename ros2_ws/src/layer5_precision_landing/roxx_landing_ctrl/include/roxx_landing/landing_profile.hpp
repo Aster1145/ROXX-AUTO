@@ -57,16 +57,18 @@ struct LandingParams
   double near_ground_xy_rate_m_s{0.12};
 
   /// Do not start the descent at all until the marker is within this of the pad centre.
-  /// 0.22 m is comfortably inside the 0.61 m pad even with the 0.33 m footprint.
-  double align_tolerance_m{0.22};
+  /// 0.15 m is comfortably inside the 0.61 m pad even with the 0.30 m footprint:
+  /// 0.150 + 0.150 = 0.300 <= 0.305, so every prop is over the pad at the tolerance.
+  double align_tolerance_m{0.15};
   /// ... and stop trying to align after this long; land anyway (a drift is better than
   /// a timeout).
   double align_timeout_s{8.0};
 
-  /// The pad is 0.61 m; the airframe footprint is 0.33 m (0.17 m half-extent). Landing
-  /// inside 0.14 m of centre means every prop is over the pad.
+  /// The pad is 0.61 m; the airframe footprint is 0.30 m (0.15 m half-extent, the
+  /// 300 mm duct). Landing inside 0.155 m of centre means every prop is over the pad.
+  /// Kept in step with tools/roxx_airframe.py by tools/test_airframe.py.
   double pad_radius_m{0.305};
-  double airframe_half_extent_m{0.17};
+  double airframe_half_extent_m{0.15};
 };
 
 /// What the controller should command at a given height and alignment error.

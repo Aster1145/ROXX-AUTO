@@ -27,28 +27,28 @@
   <joint name="base_link_to_rotor_fl" type="fixed">
     <parent link="base_link"/>
     <child link="rotor_fl"/>
-    <origin xyz="0.17 0.17 0.045" rpy="0 0 0"/>
+    <origin xyz="0.0827315 0.0827315 0.045" rpy="0 0 0"/>
   </joint>
   <joint name="base_link_to_rotor_fr" type="fixed">
     <parent link="base_link"/>
     <child link="rotor_fr"/>
-    <origin xyz="0.17 -0.17 0.045" rpy="0 0 0"/>
+    <origin xyz="0.0827315 -0.0827315 0.045" rpy="0 0 0"/>
   </joint>
   <joint name="base_link_to_rotor_rl" type="fixed">
     <parent link="base_link"/>
     <child link="rotor_rl"/>
-    <origin xyz="-0.17 0.17 0.045" rpy="0 0 0"/>
+    <origin xyz="-0.0827315 0.0827315 0.045" rpy="0 0 0"/>
   </joint>
   <joint name="base_link_to_rotor_rr" type="fixed">
     <parent link="base_link"/>
     <child link="rotor_rr"/>
-    <origin xyz="-0.17 -0.17 0.045" rpy="0 0 0"/>
+    <origin xyz="-0.0827315 -0.0827315 0.045" rpy="0 0 0"/>
   </joint>
 
   <joint name="base_link_to_oakd_link" type="fixed">
     <parent link="base_link"/>
     <child link="oakd_link"/>
-    <origin xyz="0.1 0.02 0.03" rpy="0 -0.261799 0"/>
+    <origin xyz="0.0739 0 0.0396" rpy="0 0 0"/>
   </joint>
   <joint name="oakd_link_to_oakd_link_optical" type="fixed">
     <parent link="oakd_link"/>
@@ -58,7 +58,7 @@
   <joint name="base_link_to_rplidar_link" type="fixed">
     <parent link="base_link"/>
     <child link="rplidar_link"/>
-    <origin xyz="0 0 0.055" rpy="0 0 0"/>
+    <origin xyz="0 0 0.0594" rpy="0 0 0"/>
   </joint>
   <joint name="base_link_to_down_cam_link" type="fixed">
     <parent link="base_link"/>

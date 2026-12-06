@@ -1,11 +1,22 @@
 # 1.0 m corridor test plan
 
-The scored arena's corridors are at least 1.0 m. The drone, with prop guards, has an
-airframe half-extent of **0.17 m**, so the geometric clearance on the centre line is
-0.33 m per side. Nav2's inflation radius is **0.35 m** — deliberately larger than the
-airframe, so that a plan which *fits* is not automatically a plan that *flew*.
+The scored arena's corridors are at least 1.0 m. The drone, with its protective duct, has
+an airframe half-extent of **0.15 m** (300 mm overall), so the geometric clearance on the
+centre line is 0.35 m per side. Nav2's inflation radius is **0.30 m** — deliberately larger
+than the airframe, so that a plan which *fits* is not automatically a plan that *flew*.
 
-That 0.02 m of conservatism is the whole point of this test. If the costmap under-inflates,
+That 0.15 m of conservatism is the whole point of this test.
+
+The four ducts are the widest thing in plan view: 131 mm bores on 165.5 mm centres need a
+296.5 mm envelope against the stated 300 mm, leaving a 1.8 mm wall. Each prop turns with a
+**2.0 mm tip gap to its own duct** (1.6 % of diameter), which is tighter than a
+well-designed shroud (0.3 %) and carries an estimated ~8 % thrust cost — see
+`hardware/AIRFRAME_GEOMETRY.md`.
+
+That gap also changes the airflow at a wall, which is exactly what this corridor test
+measures: in a 1.0 m gap the duct is closer to both walls than the un-ducted aircraft
+would be, and the wash has less room to spread. This test is where a real thrust or wash
+problem in a confined space shows up first. If the costmap under-inflates,
 the drone clips a wall on the inside of a turn; if it over-inflates, the corridor becomes
 unnavigable and the mission silently loses rooms.
 

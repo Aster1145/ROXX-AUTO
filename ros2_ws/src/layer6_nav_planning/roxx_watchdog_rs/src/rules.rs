@@ -25,10 +25,14 @@
 //! (`docs/endurance_30min_test_plan.md`) on a 4S 8500 mAh pack with the real
 //! airframe, flown at 0.45 m/s in the CI maze:
 //!
-//! * crusing draw 34 A, 4S nominal 15.2 V  => 517 W in the hover-ish regime
-//! * pack usable capacity to 20 % SoC     => ~6.8 Ah usable => ~24 min
-//! * return leg from the far corner        => 6 m at 0.45 m/s = 13 s, plus 60 s for
-//!   the alignment search and descent    => budget 120 s (conservative: 4x)
+//! * cruising draw ~13 A, 6S nominal 21.6 V => ~280 W in the slow-forward regime
+//! * pack 5.0 Ah, usable to 20 % SoC        => 4.0 Ah usable => ~17-29 min
+//!   (the range is the draw uncertainty, not sloppiness: hover is worse than cruise)
+//! * return leg from the far corner         => 10 m at 0.45 m/s = 22 s, plus 60 s for
+//!   the alignment search and descent     => budget 120 s (conservative: 5x)
+//!
+//! The competition cap is 1800 s but this pack cannot fly it; see
+//! docs/endurance_30min_test_plan.md, which states the achievable number instead.
 //!
 //! So the return threshold is "enough energy for the return leg, with margin", and it
 //! is expressed in *seconds of endurance remaining*, not in volts, because volts sag
@@ -80,7 +84,7 @@ impl Default for Sample {
     fn default() -> Self {
         Sample {
             battery_pct: 100.0,
-            voltage_v: 16.8,
+            voltage_v: 25.2,
             altitude_m: 0.0,
             link_age_ms: 0,
             geofence_ok: true,
@@ -124,7 +128,7 @@ impl Default for Telemetry {
     fn default() -> Self {
         Telemetry {
             battery_pct: 100.0,
-            voltage_v: 16.8,
+            voltage_v: 25.2,
             altitude_m: 0.0,
             link_age_ms: 0,
             geofence_ok: true,

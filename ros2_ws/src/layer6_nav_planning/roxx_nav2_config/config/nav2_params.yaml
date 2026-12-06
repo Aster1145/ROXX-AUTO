@@ -113,7 +113,7 @@ controller_server:
       plugin: "nav2_mppi_controller::MPPIController"
       time_steps: 40
       model_dt: 0.05                   # 40 * 0.05 = 2 s horizon
-      batch_size: 1200                 # Pi 5: 1200 rollouts at 20 Hz is ~35% of one core
+      batch_size: 1200                 # Q6A: 1200 rollouts at 20 Hz is ~35% of one A78 core
       vx_std: 0.20
       vy_std: 0.10                     # small lateral freedom for corridor centring
       wz_std: 0.30
@@ -203,7 +203,7 @@ local_costmap:
       width: 4.0                        # 4 m window at 0.75 m AGL
       height: 4.0
       resolution: 0.05                  # fine here: only 6400 cells
-      footprint: "[ [0.17, 0.17], [0.17, -0.17], [-0.17, -0.17], [-0.17, 0.17] ]"
+      footprint: "[ [0.15, 0.15], [0.15, -0.15], [-0.15, -0.15], [-0.15, 0.15] ]"
       plugins: ["obstacle_layer", "inflation_layer"]
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
@@ -235,7 +235,10 @@ local_costmap:
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 4.0        # gentle gradient: corridor stays passable
-        inflation_radius: 0.35          # 0.17 m airframe + 0.18 m clearance
+        # 0.15 m airframe half-extent (300 mm duct) + 0.15 m clearance. Checked against
+        # tools/roxx_airframe.py by tools/test_airframe.py: it must exceed the
+        # half-extent and stay under 0.5 m, or a 1.0 m corridor stops being navigable.
+        inflation_radius: 0.30
       always_send_full_costmap: false
 
 global_costmap:
@@ -254,7 +257,7 @@ global_costmap:
       origin_x: -8.0
       origin_y: -8.0
       track_unknown_space: true         # unknown must not be planned through
-      footprint: "[ [0.17, 0.17], [0.17, -0.17], [-0.17, -0.17], [-0.17, 0.17] ]"
+      footprint: "[ [0.15, 0.15], [0.15, -0.15], [-0.15, -0.15], [-0.15, 0.15] ]"
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
@@ -280,7 +283,10 @@ global_costmap:
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0
-        inflation_radius: 0.35
+        # Must match the local costmap: the global planner and the local controller
+        # disagreeing about the robot's width is a plan that is valid to one and a
+        # collision to the other.
+        inflation_radius: 0.30
       always_send_full_costmap: true    # GCS displays this map; keep it current
 
 planner_server:

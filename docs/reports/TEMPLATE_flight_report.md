@@ -29,7 +29,8 @@ Two rules:
 - [ ] Preflight checklist complete, all boxes ticked (attach the sheet)
 - [ ] `tools/run_all_tests.sh` → ____ passed, ____ failed. **If the watchdog was skipped,
       say so here:** 
-- [ ] AUW measured: ______ g (BOM says 1462 g; a difference is a line item nobody recorded)
+- [ ] AUW measured: ______ g (BOM says 1429 g flying; a difference is a line item nobody
+      recorded)
 - [ ] Anchor seen exactly once: count ______
 
 ## 3. What was flown

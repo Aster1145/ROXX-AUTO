@@ -1,0 +1,65 @@
+# ROXX AirMouse — RPLIDAR C1.
+#
+# The C1 is a 10 Hz, 0.72-degree, 0.05-12 m 2D LIDAR. It is the only sensor that sees a
+# wall regardless of lighting, texture or a person's clothing, which is why the scored
+# grid and the scan matcher are both built on it.
+#
+# WHAT CHANGED FROM THE A1M8 THIS REPLACES
+# ----------------------------------------
+#   * 5.5 Hz -> 10 Hz, and the rate is a sensor property now, not a motor command: the
+#     C1 uses the high-speed scan protocol and does not take the A1's motor-PWM command.
+#   * 1.0 deg -> 0.72 deg (500 beams per revolution, not 360).
+#   * 115200 -> 460800 baud.
+#   * 0.15 m -> 0.05 m minimum range.
+#   * 170 g -> 110 g.
+#
+# The consequence that matters is not the mass: a 10 Hz scan halves the latency between
+# the world changing and the mapper knowing, so the de-skew threshold moves with it.
+#
+# Every geometry number below is checked against tools/roxx_airframe.py by
+# tools/test_airframe.py. Do not hand-edit them to make a test pass -- change the
+# airframe, and the test tells you what else moved.
+roxx_rplidar:
+  ros__parameters:
+    serial_port: /dev/roxx-lidar        # stable udev symlink; see hardware/udev/
+    frame_id: rplidar_link
+
+    # --- sensor identity ---------------------------------------------------
+    # The C1 spins at a fixed nominal 10 Hz under the high-speed protocol. There is no
+    # motor_pwm parameter any more: the A1's 0x200 duty command is not part of the C1's
+    # command set, and sending it is silently ignored at best.
+    scan_rate_hz: 10.0
+    beams_per_revolution: 500            # 360 / 0.72
+
+    # --- geometry ----------------------------------------------------------
+    # 0.150 m airframe half-extent (300 mm duct) + 0.15 m wash margin. Below this the
+    # LIDAR sees the drone's own duct and prop wash, which grows an obstacle ring that
+    # follows the aircraft and eventually makes Nav2 think it is in collision with itself.
+    self_filter_radius_m: 0.30
+
+    # At 10 m two adjacent 0.72-degree beams are 12.6 cm apart -- wider than a door
+    # jamb, so a return that far away cannot resolve anything the planner cares about.
+    # 8 m keeps 10 cm beam spacing, which still resolves a 1 m doorway from 4 m.
+    max_useful_range_m: 8.0
+    range_min_m: 0.05
+
+    # Median-of-3. Larger eats the two-beam edges that define a 1 m doorway.
+    median_window: 3
+
+    # 3 beam-widths of disagreement at 4 m = 0.15 m (was 0.20 m at 1 degree).
+    neighbor_jump_m: 0.15
+
+    # One revolution now takes 0.10 s instead of 0.18 s, so the same yaw rate smears the
+    # scan by less. At 0.35 rad/s the first and last beams of a 10 Hz revolution are
+    # 2.0 degrees apart (they were 3.6 at 5.5 Hz): still flagged rather than de-skewed,
+    # because Cartographer does the de-skewing properly with the full pose.
+    max_yaw_rate_rad_s: 0.35
+
+    # --- canonical output grid ---------------------------------------------
+    # 1.0 degree: coarser than the 0.72 degree beam, so resampling averages beams
+    # together instead of duplicating them. A grid finer than the sensor makes the scan
+    # matcher believe it has information it does not have.
+    canonical_angle_increment_deg: 1.0
+
+    min_confidence: 0.35
+    publish_raw: true

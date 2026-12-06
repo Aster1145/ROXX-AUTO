@@ -14,7 +14,7 @@ module bridges the two:
    is decisive.  This is what stops a single noisy beam from drawing a phantom wall
    that would cost grid-mapping marks.
 
-Everything is integer-keyed dict / list based so it runs on a Pi 5 at 10 Hz without
+Everything is integer-keyed dict / list based so it runs on the Q6A at 10 Hz without
 numpy, and is trivially unit-testable.
 """
 

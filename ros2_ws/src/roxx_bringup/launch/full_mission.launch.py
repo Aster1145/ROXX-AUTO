@@ -100,7 +100,7 @@ def _launch_setup(context, *args, **kwargs):
 
     # ----------------------------------------------------------- 1. sensors
     add("roxx_rplidar_driver", "roxx_rplidar_node", "roxx_rplidar",
-        config=("roxx_rplidar_driver", "rplidar_a1.yaml"))
+        config=("roxx_rplidar_driver", "rplidar_c1.yaml"))
     add("roxx_oakd_bridge", "roxx_oakd_bridge_node", "roxx_oakd_bridge",
         config=("roxx_oakd_bridge", "oakd_lite.yaml"))
     add("roxx_optflow_tof", "roxx_optflow_tof_node", "roxx_optflow_tof",

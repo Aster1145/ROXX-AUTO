@@ -150,6 +150,39 @@ def check_world_geometry() -> None:
     check(bool(m), "arena_demo.sdf: east wall segments look wrong")
 
 
+def check_docs_reference_real_files() -> None:
+    """A README that points at a script which does not exist costs an evening.
+
+    Every repo-relative path written in backticks in the markdown must exist. Restricted
+    to spans that start with a known top-level directory, so prose like `map -> odom` and
+    names like `roxx_core` are not mistaken for paths.
+    """
+    roots = {"tools", "ros2_ws", "roxx_core", "docs", "hardware", "simulation"}
+    for md in sorted(ROOT.rglob("*.md")):
+        if ".git" in md.parts or "node_modules" in md.parts:
+            continue
+        text = md.read_text(errors="replace")
+        for m in re.finditer(r"`([^`\s]+)`", text):
+            span = m.group(1)
+            if "/" not in span:
+                continue
+            first = span.split("/")[0]
+            if first not in roots:
+                continue
+            # strip a trailing :line, a shell operator, or a bracket the author wrote
+            candidate = re.split(r"[:#?]", span)[0].rstrip(".,)")
+            if any(ch in candidate for ch in "*<>"):
+                continue
+            # docs/reports/ is where evidence is *supposed* to go: a test plan naming a
+            # report that has not been written yet is the point of the plan, not a bug.
+            if candidate.startswith("docs/reports/"):
+                continue
+            target = ROOT / candidate
+            if not target.exists():
+                check(False, f"{md.relative_to(ROOT)}: references `{candidate}`, "
+                             f"which does not exist")
+
+
 def check_no_absolute_paths_in_configs() -> None:
     """A config that names /home/<someone> works on exactly one computer."""
     for f in sorted(ROOT.rglob("*.yaml")):
@@ -172,6 +205,7 @@ def main(argv=None) -> int:
     check_pad_dimensions()
     check_world_geometry()
     check_no_absolute_paths_in_configs()
+    check_docs_reference_real_files()
 
     if not args.quiet:
         if FAILS:

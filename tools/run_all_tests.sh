@@ -61,8 +61,14 @@ run_cpp() {
 
 run_py() {
   local name="$1" dir="$2" args="$3" path="$4"
-  if ( cd "$dir" && PYTHONPATH="$path" python3 -m pytest $args -q ) >"$TMP/$name.out" 2>&1; then
+  if ( cd "$dir" && PYTHONPATH="$path" "$PYTHON" -m pytest $args ) >"$TMP/$name.out" 2>&1; then
     PASSED=$((PASSED + 1)); green "pass  $name  ($(grep -oE '[0-9]+ passed' "$TMP/$name.out" | head -1))"
+    # A suite that passed while running zero tests is not a pass. This is the failure mode
+    # that makes a green board meaningless: a renamed file, a collection error swallowed by
+    # a `-k` filter, a test class that no longer matches.
+    if ! grep -qE '[0-9]+ passed' "$TMP/$name.out"; then
+      red "      ^ collected no tests; check the path and any -k filter"; FAILED=$((FAILED + 1))
+    fi
   else
     red "FAIL  $name"
     tail -12 "$TMP/$name.out" | sed 's/^/      /'
@@ -134,9 +140,13 @@ fi
 
 echo
 echo "=== Python suites ====================================================="
-run_py roxx_core       roxx_core                                                 "-q"    "$ROOT/roxx_core"
-run_py survivor_detect $S/layer3_survivor_detection/roxx_survivor_detector      "-q"    "$ROOT/roxx_core"
+# NOTE: no "-q" here. roxx_core/pyproject.toml already sets addopts="-q"; a second -q
+# becomes -qq, which suppresses the "N passed" line and makes the suite's result
+# unreadable in the summary.
+run_py roxx_core       roxx_core                                                 ""      "$ROOT/roxx_core"
+run_py survivor_detect $S/layer3_survivor_detection/roxx_survivor_detector      ""      "$ROOT/roxx_core"
 run_py mission_manager $S/layer6_nav_planning/roxx_mission_manager              "test"  "."
+run_py bench_logic     "$ROOT/tools/benchmarks"                                    ""      "$ROOT/roxx_core"
 run_py bringup         $S/roxx_bringup                                           "test"  "$ROOT/roxx_core"
 
 echo

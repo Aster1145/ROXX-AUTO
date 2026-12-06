@@ -8,98 +8,121 @@
 > tag every survivor's grid cell, display it live on the GCS, and exit autonomously — in under
 > 30 minutes, ideally under 15 (fast-completion bonus).
 
-| | |
-|---|---|
-| **Airframe** | `roxx_x4` — 4S/6S quad, 7 in props + full **prop guards** (Rule 8.30), AUW target **1.85 kg** (limit 10 kg) |
-| **Flight controller** | ArduCopter 4.5.x on **F4/F7/H7 IMU-EKF3**, `EK3_SRC` switched to **ExternalNav** |
-| **Companion** | **Raspberry Pi 5 (8 GB)**, ROS 2 Jazzy, DDS over the local link only (no GSM/LTE/Wi-Fi WAN) |
-| **Perception** | **OAK-D Lite** (stereo + aligned depth + RGB) for VIO, depth-projection and YOLOv6n survivor detection |
-| **Mapping** | **RPLIDAR A1** 2D 360° scan → Cartographer (5 cm submap) + RTAB-Map 3D vertical-clearance check |
-| **Odometry** | Stereo VIO ⊕ ToF/OptFlow ⊕ wheel-of-truth-free EKF, **GTSAM iSAM2** pose graph over VIO + Depth + the ArUco origin prior |
-| **World origin** | **ArUco marker (nested 6×6) at the exit room == (0,0,0)**. Programmed as the GTSAM/`map` origin at T0. |
-| **Exploration** | Frontier extraction → **FUEL-style TSP tour** → RRT-NBV local sampling; reactive selector for corridor flight |
-| **Nav** | Nav2 with a **1 m corridor A\*** plugin + Smac; MPPI controller with 0.55 m inflation radius |
-| **Mission** | BehaviourTree.CPP 4.x: `Anchor(0,0,0) → Explore → LogHuman(X,Y) → ReturnToOrigin → Land` |
-| **Safety** | Rust **watchdog + blackbox** (own process, own supervisor), 30-min battery guard, e-stop, comms-loss RTL |
-
-**Score model (600 pts):** survivor detection + grid tagging **240**, 1 m grid mapping **220**,
-GCS map display **50**, autonomous exit **50**, fast-completion bonus **25**, safe completion **15**.
-→ This repository optimises the 460-point core first (mapping + tagging), then the 100-point
-yes/no items, because those are all-or-nothing.
+**Score model (600 pts):** survivor + grid cell **240** · 1 m grid mapping **220** ·
+GCS display **50** · autonomous exit **50** · fast completion **25** · safe completion **15**.
+This repository optimises the 460-point core first, then the three all-or-nothing items.
 
 ---
+
+## Read this before trusting any of it
+
+The offline mission predicts **600.0 / 600**, and that number is a *model*, not a flight.
+There has been no flight. `docs/validation_plans.md` states, row by row, what is proven by a
+unit test, what is proven by analysis, and what is only a specification — including the four
+things this repository deliberately does not implement (a GTSAM pose graph, a vendored
+Cartographer, a full VIO, and the Myriad-X blob). Read it before quoting a number from here.
 
 ## Quick start
 
 ```bash
-# 1. Pure-python core (no ROS needed) — this is what the judges' grid/XY scores are computed with
+# 1. Mission kernel and the full offline prediction. No ROS, no hardware.
 pip install -e ./roxx_core
-./tools/run_offline_mission.sh          # simulated maze -> grid map + survivor tags + score report
-pytest roxx_core/tests -q                # 60+ unit tests, no hardware required
+./tools/run_offline_mission.sh          # 600.0 / 600 on the CI fixture, 6/6 tags, 0 false
+pytest roxx_core/tests                  # 190 tests
 
-# 2. Full ROS 2 stack
-./tools/build_all.sh                    # colcon build + cargo build --release
-source ros2_ws/install/setup.bash
-ros2 launch roxx_bringup sim_full_stack.launch.py     # Gazebo maze, no hardware
+# 2. Everything that can run without ROS: C++ cores, Python suites, the gates.
+./tools/run_all_tests.sh                # 23 suites. Exit code = number of failures.
+
+# 3. The GCS, with fake data, in a browser (no ROS, no drone).
+python3 ros2_ws/src/roxx_bringup/scripts/gcs_bridge.py --selftest --port 8080
+
+# 4. Full ROS 2 stack
+colcon build --base-paths ros2_ws/src && source ros2_ws/install/setup.bash
 ros2 launch roxx_bringup sensors_only.launch.py       # hardware, sensors only
-ros2 launch roxx_bringup full_mission.launch.py       # the real thing
-
-# 3. Live GCS (browser, no external network)
-python3 tools/gcs_server.py --port 8000               # http://<pi5>:8000
+ros2 launch roxx_bringup mapping_teleop.launch.py     # mapping + manual flight
+ros2 launch roxx_bringup full_mission.launch.py       # the scored run
+ros2 launch simulation sim_full_stack.launch.py        # the same mission launch, in Gazebo
 ```
 
----
+`full_mission.launch.py` starts the watchdog first, sensors before estimators, Nav2 after the
+map has content, and the mission manager last; it starts the GCS unconditionally because the
+50 GCS points are all-or-nothing and "we forgot to start it" is not recoverable.
+
+## The gates
+
+`tools/run_all_tests.sh` is the pre-flight gate, and it checks more than "does it compile":
+
+| Gate | Catches | Found, in this repo |
+|---|---|---|
+| `check_wiring.py` | node name ≠ parameter-file key; launch executable that is not built; orphaned subscription; two publishers of `map→odom` | a duplicate `map→odom` broadcaster; three config keys that loaded nothing |
+| `check_artifacts.py` | `--` inside an XML comment; a BT node that is not a Nav2 node; pad dimensions ≠ the pose maths | broke the URDF, the world file, and would have stopped the drone moving |
+| `gen_urdf.py --check` | URDF out of date with the frame YAML | the camera mount existing in two places |
+| `gen_icd.py --check` | `docs/system_icd.md` out of date with the source | six orphaned subscriptions |
+| offline mission | the score model | 600.0 / 600 |
+
+Each of these exists because the corresponding mistake was made here at least once, usually
+in a way that produced no error message.
 
 ## Repository map
 
 ```
-roxx_airmouse/
-├── README.md                      ← you are here
-├── docs/                          ← TRL-1 evidence, plans, reports
-│   ├── trl2_architecture.md       ← this architecture, expanded
-│   ├── system_icd.md              ← interface control document (topics/frames/rates)
-│   ├── trl1_tree_spec.md          ← package-by-package spec
-│   ├── validation_plans.md        ← V&V matrix against every rule
-│   ├── corridor_1m_test_plan.md
-│   ├── endurance_30min_test_plan.md
-│   └── thermal_bench_plan.md
-├── roxx_core/                     ← ★ pure-python mission kernel (tested, no ROS)
-│   ├── roxx_core/grid.py          ← 1 m × 1 m scoring grid, wall/opening detection
-│   ├── roxx_core/survivor.py      ← depth projection, spatial NMS, grid-cell tagging
-│   ├── roxx_core/frontier.py      ← frontier extraction + TSP ordering
-│   ├── roxx_core/occupancy.py     ← occupancy/log-odds mapping with ray casting
-│   ├── roxx_core/explorer.py      ← exploration policy + mission state machine
-│   ├── roxx_core/scoring.py       ← Phase-4D score + penalty model
-│   ├── roxx_core/sim.py           ← maze simulator (raycast sensor model)
-│   └── roxx_core/tests/
-├── hardware/                      ← BOM, URDF, calibration
-├── ros2_ws/src/                   ← 8 layers, exactly as per blueprint
-├── simulation/                    ← Gazebo worlds, models, SITL
-└── tools/                         ← benchmarks, bag eval, GCS, checklists
+├── README.md
+├── docs/
+│   ├── trl2_architecture.md      ← the four decisions, and what is deliberately not built
+│   ├── system_icd.md             ← GENERATED from the source (topics, types, frames)
+│   ├── validation_plans.md       ← what is proven, by what, and what is not
+│   ├── corridor_1m_test_plan.md  ├── endurance_30min_test_plan.md
+│   └── thermal_bench_plan.md     └── reports/            ← flight evidence goes here
+├── roxx_core/                    ← ★ pure-Python mission kernel: grid, survivor, frontier,
+│                                    occupancy, explorer, scoring, sim. 190 tests.
+├── ros2_ws/src/
+│   ├── layer1_state_estimation/  roxx_vio, roxx_lidar_odom, roxx_state_fusion, roxx_gtsam_align
+│   ├── layer2_mapping/           roxx_cartographer, roxx_rtabmap
+│   ├── layer3_survivor_detection/roxx_survivor_detector
+│   ├── layer4_exploration/       roxx_frontier_planner, roxx_nbv_3d
+│   ├── layer5_precision_landing/ roxx_marker_detector, roxx_landing_ctrl
+│   ├── layer6_nav_planning/      roxx_nav2_config, roxx_mission_manager, roxx_watchdog_rs
+│   ├── roxx_drivers/             rplidar, oakd_bridge, optflow_tof, downward_cam
+│   ├── roxx_bringup/             launch files, frames, QoS, CPU affinity, GCS bridge
+│   └── roxx_interfaces/          5 msgs, 3 srvs, 2 actions
+├── hardware/urdf/roxx_x4.urdf    ← GENERATED from global_frames.yaml
+├── simulation/                   ← arena world, ArUco pad, full-stack launch
+└── tools/                        ← gates, generators, offline mission, checklists, bench scripts
 ```
 
 ## Layer → package → scoring objective
 
-| Layer | Directory | Package(s) | Scores |
-|---|---|---|---|
-| L1 | `layer1_state_estimation/` | `roxx_vio`, `roxx_lidar_odom`, `roxx_state_fusion`, `roxx_gtsam_align` | localisation that makes every grid cell provable |
-| L2 | `layer2_mapping/` | `roxx_cartographer`, `roxx_rtabmap` | **220 pts** grid mapping |
-| L3 | `layer3_survivor_detection/` | `roxx_survivor_detector` | **240 pts** survivor + grid tag |
-| L4 | `layer4_exploration/` | `roxx_frontier_planner`, `roxx_nbv_3d` | 25 pts fast completion |
-| L5 | `layer5_precision_landing/` | `roxx_marker_detector`, `roxx_landing_ctrl` | origin anchor + **50 pts** exit |
-| L6 | `layer6_nav_planning/` | `roxx_nav2_config`, `roxx_mission_manager`, `roxx_watchdog_rs` | 50+25+15 yes/no points |
-| — | `roxx_drivers/`, `roxx_bringup/`, `roxx_interfaces/` | glue | 50 pts GCS |
+| Layer | Package(s) | Scores |
+|---|---|---|
+| L1 | `roxx_vio`, `roxx_lidar_odom`, `roxx_state_fusion`, `roxx_gtsam_align` | localisation that makes every grid cell provable |
+| L2 | `roxx_cartographer`, `roxx_rtabmap` | **220** grid mapping |
+| L3 | `roxx_survivor_detector` | **240** survivor + grid tag |
+| L4 | `roxx_frontier_planner`, `roxx_nbv_3d` | 25 fast completion |
+| L5 | `roxx_marker_detector`, `roxx_landing_ctrl` | origin anchor + **50** exit |
+| L6 | `roxx_nav2_config`, `roxx_mission_manager`, `roxx_watchdog_rs` | 50 + 25 + 15 yes/no |
+| — | `roxx_drivers`, `roxx_bringup`, `roxx_interfaces` | **50** GCS |
 
-## Status / honesty
+## The four decisions
 
-This repo is a **complete, buildable scaffold with the scoring-critical mathematics implemented
-and unit-tested end-to-end in simulation**. The ROS 2 C++ nodes are real code that compiles
-against Jazzy, but they are stubs at the *algorithmic* level where a third-party library (OAK-D
-VIO, Cartographer, RTAB-Map, GTSAM, Nav2) does the heavy lifting — each such node documents the
-exact library call it wraps. See `docs/validation_plans.md` for what is flight-proven vs.
-bench-tested only.
+1. **`map` is the ArUco at the exit, and exactly one node publishes `map→odom`.** Two
+   publishers is not a crash, it is worse: both are smooth, the consumer takes whichever
+   arrived last, and the drone teleports between two self-consistent worlds.
+2. **The watchdog has no ROS dependency.** It must keep landing the aircraft when the DDS
+   graph is wedged, so its decisions leave through the blackbox file and a separate bridge
+   republishes them. Consumers treat bridge silence as *unknown*, never as *continue*.
+3. **Below 0.18 m, landing is not a Nav2 problem.** It is a scalar descent on a profile table
+   with a bearing controller, open-loop on the last good pose — and the image-quality gate
+   deliberately stops applying there, because the last frame is one edge and rejecting it
+   forever means hovering above the pad.
+4. **The GCS is read-only, and it ships with the mission.** 50 all-or-nothing points; the
+   interface has no write path at all, not a disabled one.
+
+`docs/trl2_architecture.md` has the long form, including why there is no custom Nav2 BT
+plugin and no map server.
 
 ## Safety first
 
-Read `tools/flight_checklists/preflight_checklist.md` before every flight. The Rust watchdog is
-the only thing authorised to command a hardware stop; nothing in this repo bypasses it.
+Read `tools/flight_checklists/preflight_checklist.md` before every flight, and
+`tools/flight_checklists/post_crash_checklist.md` before you need it. The Rust watchdog is
+the only thing authorised to command a hardware stop; nothing in this repository bypasses it,
+and if the gate prints `skip watchdog_rs` then that run did **not** verify the safety ladder.

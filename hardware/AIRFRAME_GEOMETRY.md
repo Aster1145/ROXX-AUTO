@@ -1,88 +1,98 @@
-# Airframe: open geometry discrepancy
+# Airframe geometry: resolved
 
-**Status: unresolved. The build as specified on 2026-12-06 does not close.**
+**Status: resolved 2026-12-06.** The build closes in a square duct. One thrust-margin
+warning remains and is recorded below; it does not block the build.
 
 `tools/roxx_airframe.py` is the single source of truth for the airframe dimensions, and
 `tools/test_airframe.py` checks that every derived constant in the stack (Nav2 footprint,
-inflation radius, landing half-extent, LIDAR self-filter) agrees with it. Running it
-reports:
+inflation radius, landing half-extent, LIDAR self-filter, rotor frames) agrees with it.
 
 ```
 $ python3 tools/roxx_airframe.py
-motor diagonal           260.0 mm
-adjacent centres         183.8 mm
+motor diagonal           234.0 mm
+adjacent centres         165.5 mm
 prop diameter            127.0 mm (5.00 in)
-prop tip clearance        56.8 mm
-prop envelope            310.8 mm
-duct                     300.0 mm
+prop tip clearance        38.5 mm
+prop envelope            292.5 mm
+duct (square)            300.0 mm
 half extent              150.0 mm
 self-filter radius       300.0 mm
 
-PROBLEM: props overhang the duct: the prop envelope is 310.8 mm but the duct is only
-300.0 mm, so each prop tip clears the duct wall by -5.4 mm (i.e. 10.8 mm proud in
-total). Options: motor diagonal <= 244.7 mm, props <= 116.2 mm (4.57 in), or a
-duct >= 310.8 mm
+WARN: tip clearance to the square duct wall is 3.8 mm, under the ~5 mm at which the
+wall starts to interfere with the tip vortex. Flyable; expect a small thrust penalty.
+A square duct needs >= 292.5 mm side
 ```
 
-## How the numbers were derived
+## The constraints, and how they now agree
 
-Three stated constraints, two free parameters:
+| Constraint | Value | Source |
+|---|---|---|
+| Overall size including the protective duct | 300 × 300 mm | operator |
+| Motor-to-motor, diagonal | **234 mm** | operator, corrected from 260 mm |
+| Prop size | 5 in (127 mm) | operator |
 
-| Stated | Value |
-|---|---|
-| Overall size including the protective duct | 300 × 300 mm |
-| Motor-to-motor (diagonal) | 260 × 260 mm |
-| Prop size | 5 in (127 mm) |
-
-For four motors on a square whose diagonal is `L`, the centre-to-centre distance between
-two *adjacent* motors is `L/√2` = **183.8 mm**. A prop's disc extends `D/2` from its motor,
-so the tightest bounding box across all four prop discs is
+For four motors on a square whose diagonal is `L`, adjacent centres are `L/√2` =
+**165.5 mm**. Each prop disc extends `D/2` from its motor, so the tightest bounding box
+across all four discs is
 
 ```
-prop envelope = L/√2 + D = 183.8 + 127 = 310.8 mm
+prop envelope = L/√2 + D = 165.5 + 127 = 292.5 mm   <   300 mm duct   ✓
 ```
 
-which is **10.8 mm wider than the 300 mm duct**. Each prop tip sits 5.4 mm outside the
-duct wall.
+7.5 mm of margin, **3.8 mm per side**. Adjacent props clear each other by 38.5 mm.
 
-## The three ways out
+## What the first pass got wrong, and why it was worth catching
 
-Only one of these can be true; the choice belongs to whoever is holding the calipers, not
-to the software.
+The build was first stated as a **260 mm** diagonal. That needs a 310.8 mm duct for 5 in
+props — 10.8 mm of overhang, each tip 5.4 mm proud of the wall. The check in
+`roxx_airframe.py` reported it rather than rounding it away, and correcting the diagonal to
+234 mm closed it. The check stays so the next dimension change is caught the same way.
 
-1. **The duct is larger than 300 mm.** 310.8 mm minimum, and you would want ~5 mm of tip
-   clearance per side for the tip vortex, so ~320 mm. Nothing else changes.
-2. **The motor diagonal is smaller than 260 mm.** `L ≤ (300 − 127)·√2 = 244.7 mm`.
-   At 244.7 mm the tips just touch the duct wall; 240 mm gives 3.3 mm per side.
-3. **The props are smaller than 5 in.** `D ≤ 300 − 183.8 = 116.2 mm` = **4.57 in**.
-   A 4.5 in prop (114.3 mm) fits with 2.9 mm to spare per side.
+## The remaining warning: 3.8 mm tip clearance
 
-## Why this is a document and not a code change
+This is a **thrust** margin, not a collision. A duct that close to the prop tips
+interferes with the tip vortex, which is where a small prop makes a disproportionate share
+of its lift. Expect a few percent of thrust — which in this build is endurance, already the
+tightest constraint (`docs/endurance_30min_test_plan.md`).
 
-The temptation is to pick the option that makes the test pass. That would be wrong here:
-option 1 changes the aircraft's outer dimension (which the operator measured), option 2
-changes the frame (which is bought), and option 3 changes thrust and therefore endurance
-(which is already the tightest constraint in the build — see
-`docs/endurance_30min_test_plan.md`).
+It is a `warning` and not a `problem` because the aircraft assembles and flies. The module
+keeps the two lists separate deliberately: a list that is never empty is a list nobody
+reads.
 
-Until the operator resolves it, `test_airframe.py` keeps the discrepancy visible: the
-`problems` list is asserted to be non-empty while the props overhang the duct, so nobody
-can quietly make it go away by loosening a threshold.
+If the bench run shows more thrust loss than predicted, the options are a slightly larger
+duct (~310 mm) or 4.8 in props, neither of which changes the 300 mm stated envelope much.
 
-## What is *not* blocked by this
+## Duct shape matters — do not build a round shroud
 
-The duct conflict does not affect any of the software geometry, because with a duct fitted
-the **duct** is the widest thing in plan view and the duct is 300 mm. So:
+A prop disc is a **circle**. A square duct only has to contain the axis-aligned bounding
+box, because the flat walls are the nearest surface and the corners are empty. A **round**
+duct has to clear the disc in every direction, and the disc reaches its maximum along the
+motor's radial axis:
 
-* Nav2 footprint half-extent: **0.150 m** (from the duct)
+```
+disc radius from centre = (L + D)/2 = (234 + 127)/2 = 180.5 mm
+-> a round duct needs >= 361.0 mm diameter
+```
+
+Same airframe, same props: **fits a 300 mm square duct, fouls a 300 mm round one by
+30.5 mm.** `Airframe.duct_shape` therefore has no default that can be wrong silently — it
+is a required decision in the model, and the check reports which surface it measured
+against.
+
+## What this resolves in the software
+
+Unchanged by the 234 mm correction, because with a duct fitted the **duct** is the widest
+thing in plan view and the duct is still 300 mm:
+
+* Nav2 footprint half-extent: **0.150 m** (both costmaps)
 * `inflation_radius`: **0.30 m** (half-extent + 0.15 m clearance)
 * `airframe_half_extent_m` in the landing controller: **0.150 m** → 0.155 m of allowed
   offset onto the 0.61 m pad
 * `self_filter_radius_m`: **0.30 m** (half-extent + 0.15 m wash margin)
 
-If the resolution is option 1 (a bigger duct), all four of those numbers move together,
-which is exactly what `test_airframe.py` exists to enforce. If the resolution is option 2 or
-3, they stay as they are.
+Changed by it: the **rotor frames** in the URDF. They were previously placed at
+`half_extent` (the duct wall), which is not where a motor is. They are now at the motor
+offset, `L/(2√2)` = **82.7 mm** per axis.
 
 ## Second finding: the pack does not cover the mission cap
 

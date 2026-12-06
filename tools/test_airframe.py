@@ -10,6 +10,7 @@ Each test names the file and the field, so a failure points at the line to chang
 
 from __future__ import annotations
 
+import dataclasses
 import pathlib
 import re
 
@@ -64,13 +65,58 @@ def test_self_filter_radius_does_not_swallow_a_corridor():
 
 
 def test_geometry_problems_are_reported_not_swallowed():
-    # The 260 mm diagonal + 5 in props + 300 mm duct combination does not close. That is
-    # a real finding, and the module must keep saying so until the operator resolves it.
-    # If someone "fixes" this test by loosening the airframe, they will also have to
-    # change the numbers in the docs -- which is the intended cost.
-    assert isinstance(AIRFRAME.problems, list)
-    if AIRFRAME.prop_envelope_mm > AIRFRAME.duct_mm and AIRFRAME.duct_fitted:
-        assert AIRFRAME.problems, "props overhang the duct but no problem was reported"
+    # The check must report an overhang when there is one. This is asserted against a
+    # deliberately-bad airframe rather than the real one, so the test keeps its teeth
+    # after the real airframe was corrected.
+    bad = dataclasses.replace(AIRFRAME, motor_diagonal_mm=260.0)
+    assert bad.prop_envelope_mm > bad.duct_mm
+    assert bad.problems, "props overhang the duct but no problem was reported"
+    assert not bad.ok
+    # ... and the real airframe must NOT be in that state.
+    assert not any("overhang" in p for p in AIRFRAME.problems)
+
+
+def test_props_foul_a_round_duct_but_fit_a_square_one():
+    # A prop disc is a circle. The same airframe that fits a 300 mm square duct needs a
+    # much larger round shroud, because the disc reaches its maximum along the motor's
+    # radial axis rather than along X or Y. Getting this wrong builds a shroud the props
+    # cut into.
+    round_duct = dataclasses.replace(AIRFRAME, duct_shape="round")
+    assert AIRFRAME.problems == [] or not any("foul" in p for p in AIRFRAME.problems)
+    # At 234 mm diagonal + 5 in props the disc radius is 180.5 mm, so a 300 mm round
+    # duct (150 mm radius) is fouled by ~30 mm.
+    assert round_duct.problems, "a 300 mm round duct with 180.5 mm disc radius must be flagged"
+    min_round = 2 * AIRFRAME.prop_disc_radius_m * 1000.0
+    assert min_round == pytest.approx(361.0, abs=0.1)
+
+
+def test_disc_radius_is_measured_along_the_motor_axis():
+    # (L + D)/2, not L/sqrt(2) + D -- the latter is an axis-aligned bounding box and is
+    # not a radius. Conflating the two is how the round-duct check went wrong once.
+    assert AIRFRAME.prop_disc_radius_m == pytest.approx(
+        (AIRFRAME.motor_diagonal_mm + AIRFRAME.prop_diameter_mm) / 2000.0)
+
+
+def test_tight_tip_clearance_is_a_warning_not_an_error():
+    # 3.8 mm to the duct wall is a thrust margin, not a collision. If the module called
+    # it an error the build would be blocked for something that flies; if it called it
+    # nothing, the thrust penalty would be invisible. It is a warning.
+    assert AIRFRAME.ok, f"the airframe should be buildable, problems: {AIRFRAME.problems}"
+    gaps = [w for w in AIRFRAME.warnings if "tip vortex" in w]
+    if 0.0 < (AIRFRAME.duct_mm - AIRFRAME.prop_envelope_mm) / 2.0 < 5.0:
+        assert gaps, "a sub-5 mm tip gap must warn about the vortex"
+
+
+def test_rotor_frames_are_at_the_motors_not_the_duct_wall():
+    # The URDF rotor frames were once placed at half_extent -- the duct wall. A motor is
+    # not at the duct wall; at a 234 mm diagonal it is 82.7 mm out per axis.
+    urdf = (ROOT / "hardware/urdf/roxx_x4.urdf").read_text()
+    m = re.search(r'name="base_link_to_rotor_fl".*?<origin xyz="([-0-9.]+) ([-0-9.]+)', urdf, re.S)
+    assert m, "rotor_fl joint not found in the URDF"
+    x = float(m.group(1))
+    assert x == pytest.approx(AIRFRAME.motor_offset_mm / 1000.0, abs=1e-6), (
+        f"rotor_fl x is {x}, motor offset is {AIRFRAME.motor_offset_mm / 1000.0}")
+    assert x != pytest.approx(AIRFRAME.half_extent_m),         "rotor frames are back at the duct wall instead of the motor positions"
 
 
 # --- the consumers ---------------------------------------------------------

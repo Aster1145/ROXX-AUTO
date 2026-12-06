@@ -5,10 +5,13 @@ an airframe half-extent of **0.15 m** (300 mm overall), so the geometric clearan
 centre line is 0.35 m per side. Nav2's inflation radius is **0.30 m** — deliberately larger
 than the airframe, so that a plan which *fits* is not automatically a plan that *flew*.
 
-That 0.15 m of conservatism is the whole point of this test. Note that the duct is the
-widest thing on the aircraft: the **prop tips reach 310.8 mm**, 10.8 mm outside the
-300 mm duct, so the duct does not actually cover the discs. This test is therefore the one
-that will find it if that interference matters in a corridor. If the costmap under-inflates,
+That 0.15 m of conservatism is the whole point of this test.
+
+The duct is the widest thing in plan view and it does cover the discs: the prop envelope is
+**292.5 mm** against a 300 mm duct, 3.8 mm per side. That is below the ~5 mm at which the
+wall starts to disturb the tip vortex, so expect a small thrust penalty rather than an
+interference — see `hardware/AIRFRAME_GEOMETRY.md`. This corridor test is where a real
+thrust or wash problem in a confined space would show up first. If the costmap under-inflates,
 the drone clips a wall on the inside of a turn; if it over-inflates, the corridor becomes
 unnavigable and the mission silently loses rooms.
 

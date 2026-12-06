@@ -100,15 +100,15 @@ def build() -> str:
         if name and name not in links:
             links.append(name)
 
-    # Rotor frames: positions are the airframe's, distances only, and they exist so that
-    # the landing controller's half-extent can be checked against a drawing. The value
-    # comes from tools/roxx_airframe.py so there is one place to change it.
-    half = AIRFRAME.half_extent_m
+    # Rotor frames: the motor positions, from tools/roxx_airframe.py. These used to be
+    # placed at `half_extent` -- the duct wall -- which is not where a motor is. A
+    # 234 mm motor diagonal is 82.7 mm per axis, not 150 mm.
+    off = AIRFRAME.motor_offset_mm / 1000.0
     rotors = {
-        "rotor_fl": (half, half, 0.045),
-        "rotor_fr": (half, -half, 0.045),
-        "rotor_rl": (-half, half, 0.045),
-        "rotor_rr": (-half, -half, 0.045),
+        "rotor_fl": (off, off, 0.045),
+        "rotor_fr": (off, -off, 0.045),
+        "rotor_rl": (-off, off, 0.045),
+        "rotor_rr": (-off, -off, 0.045),
     }
     for name in rotors:
         links.append(name)

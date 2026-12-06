@@ -18,7 +18,7 @@ This repository optimises the 460-point core first, then the three all-or-nothin
 
 | | |
 |---|---|
-| **Airframe** | `roxx_x4` — **6S** quad, **5 in props**, **234 mm** motor diagonal inside a **300 mm square ducted frame** (Rule 8.30). 5 in flying mass is **1429 g**, inside the 1.40–1.60 kg build hull; `tools/check_bom.py` fails outside it |
+| **Airframe** | `roxx_x4` — **6S** quad, **5 in props**, **234 mm** motor diagonal, four **131 mm** per-prop ducts in a **300 mm** frame (Rule 8.30). 5 in flying mass is **1429 g**, inside the 1.40–1.60 kg build hull; `tools/check_bom.py` fails outside it |
 | **Flight controller** | **ZeroDrag Strix H7** (STM32H743, dual ICM42688P, DPS310), ArduCopter, EKF3 with `EK3_SRC` switched to **ExternalNav** |
 | **Companion** | **Radxa Dragon Q6A** (QCS6490, 12 TOPS NPU), ROS 2 Jazzy, DDS on the local link only |
 | **Perception** | **OAK-D Lite** (stereo + aligned depth + RGB + VPU), **RPLIDAR C1** 360° 2D at 10 Hz, **IMX708** downward for landing, **VL53L1X** + **PMW3901** for height and ground velocity |

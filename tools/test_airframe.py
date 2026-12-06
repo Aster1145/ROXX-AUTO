@@ -38,17 +38,48 @@ def test_adjacent_motor_spacing_is_the_diagonal_over_root_two():
 
 
 def test_props_do_not_strike_each_other():
-    # Independent of the duct: adjacent prop tips must clear each other or the aircraft
+    # Independent of the duct: adjacent prop discs must clear each other or the aircraft
     # tears itself apart on the first spin-up.
     assert AIRFRAME.prop_tip_clearance_mm > 0.0
 
 
-def test_half_extent_is_the_widest_thing_in_plan_view():
-    # With a duct fitted the duct is the widest thing; without one the prop tips are.
-    if AIRFRAME.duct_fitted:
-        assert AIRFRAME.half_extent_m == pytest.approx(AIRFRAME.duct_mm / 2000.0)
-    else:
-        assert AIRFRAME.half_extent_m == pytest.approx(AIRFRAME.prop_envelope_mm / 2000.0)
+def test_each_prop_turns_inside_its_own_duct():
+    # The clearance that matters for a ducted prop is the per-prop gap, (B - D)/2.
+    # Measuring to some outer wall instead is the mistake this replaced.
+    assert AIRFRAME.duct_tip_gap_mm == pytest.approx(
+        (AIRFRAME.duct_bore_mm - AIRFRAME.prop_diameter_mm) / 2.0)
+    assert AIRFRAME.duct_tip_gap_mm > 0.0
+
+
+def test_the_four_ducts_do_not_merge():
+    # Four individual ducts, not one shroud. If the bores overlapped they would be a
+    # single shroud, which is a different aircraft with different airflow.
+    assert AIRFRAME.duct_clearance_between_mm > 0.0, (
+        "adjacent duct bores overlap: the per-prop ducts merge into one shroud")
+
+
+def test_the_ducts_fit_inside_the_stated_overall_size():
+    assert AIRFRAME.duct_envelope_mm <= AIRFRAME.overall_mm, (
+        f"bores need {AIRFRAME.duct_envelope_mm:.1f} mm but the aircraft is "
+        f"{AIRFRAME.overall_mm:.0f} mm")
+
+
+def test_duct_wall_is_present_and_sane():
+    # A wall that comes out negative or sub-millimetre is an arithmetic error somewhere,
+    # not a design decision.
+    assert 1.0 <= AIRFRAME.duct_wall_mm <= 10.0, (
+        f"duct wall is {AIRFRAME.duct_wall_mm:.1f} mm per side")
+
+
+def test_disc_radius_is_measured_along_the_motor_axis():
+    # (L + D)/2, not L/sqrt(2) + D -- the latter is an axis-aligned bounding box, not a
+    # radius. Conflating the two is how the round-shroud check went wrong once.
+    assert AIRFRAME.prop_disc_radius_m == pytest.approx(
+        (AIRFRAME.motor_diagonal_mm + AIRFRAME.prop_diameter_mm) / 2000.0)
+
+
+def test_half_extent_is_half_the_overall_envelope():
+    assert AIRFRAME.half_extent_m == pytest.approx(AIRFRAME.overall_mm / 2000.0)
 
 
 def test_self_filter_radius_is_larger_than_the_airframe():
@@ -65,46 +96,58 @@ def test_self_filter_radius_does_not_swallow_a_corridor():
 
 
 def test_geometry_problems_are_reported_not_swallowed():
-    # The check must report an overhang when there is one. This is asserted against a
-    # deliberately-bad airframe rather than the real one, so the test keeps its teeth
-    # after the real airframe was corrected.
-    bad = dataclasses.replace(AIRFRAME, motor_diagonal_mm=260.0)
-    assert bad.prop_envelope_mm > bad.duct_mm
-    assert bad.problems, "props overhang the duct but no problem was reported"
-    assert not bad.ok
-    # ... and the real airframe must NOT be in that state.
-    assert not any("overhang" in p for p in AIRFRAME.problems)
+    # The check must report a contradiction when there is one. Asserted against
+    # deliberately-bad airframes rather than the real one, so the test keeps its teeth
+    # now that the real airframe is valid.
+    overhang = dataclasses.replace(AIRFRAME, motor_diagonal_mm=260.0)
+    assert overhang.duct_envelope_mm > overhang.overall_mm
+    assert overhang.problems, "the ducts cannot fit the stated envelope but nothing fired"
+    assert not overhang.ok
+
+    merged = dataclasses.replace(AIRFRAME, duct_bore_mm=180.0)
+    assert merged.duct_clearance_between_mm < 0.0
+    assert any("merge" in p for p in merged.problems), (
+        "180 mm bores on 165.5 mm centres are one shroud, not four ducts")
+
+    undersized = dataclasses.replace(AIRFRAME, duct_bore_mm=120.0)
+    assert any("foul their own duct" in p for p in undersized.problems)
+
+    # ... and the real airframe must NOT be in any of those states.
+    assert AIRFRAME.problems == []
 
 
-def test_props_foul_a_round_duct_but_fit_a_square_one():
-    # A prop disc is a circle. The same airframe that fits a 300 mm square duct needs a
-    # much larger round shroud, because the disc reaches its maximum along the motor's
-    # radial axis rather than along X or Y. Getting this wrong builds a shroud the props
-    # cut into.
-    round_duct = dataclasses.replace(AIRFRAME, duct_shape="round")
-    assert AIRFRAME.problems == [] or not any("foul" in p for p in AIRFRAME.problems)
-    # At 234 mm diagonal + 5 in props the disc radius is 180.5 mm, so a 300 mm round
-    # duct (150 mm radius) is fouled by ~30 mm.
-    assert round_duct.problems, "a 300 mm round duct with 180.5 mm disc radius must be flagged"
-    min_round = 2 * AIRFRAME.prop_disc_radius_m * 1000.0
-    assert min_round == pytest.approx(361.0, abs=0.1)
+def test_thrust_loss_increases_with_tip_gap():
+    # The direction matters and is counter-intuitive: for a DUCTED prop a tighter tip
+    # gap is BETTER, because the duct is doing the shroud's job. A wide gap is not a
+    # safer duct, it is a duct that has stopped working and gone back to blocking flow.
+    #
+    # This test exists because the first version of this module had the direction
+    # backwards -- it treated a small gap as the risk. The published curve says
+    # 0.3 % of diameter -> ~3 % loss and 3.8 % -> ~16 %.
+    tight = dataclasses.replace(AIRFRAME, duct_bore_mm=128)   # 0.5 mm gap
+    medium = dataclasses.replace(AIRFRAME, duct_bore_mm=132)  # 2.5 mm gap
+    wide = dataclasses.replace(AIRFRAME, duct_bore_mm=140)    # 6.5 mm gap
+    assert tight.tip_gap_thrust_loss < medium.tip_gap_thrust_loss
+    assert medium.tip_gap_thrust_loss < wide.tip_gap_thrust_loss
+    # The endpoints are the published figures, not extrapolations.
+    # gap is per side, so a fraction f of the diameter needs the bore to grow by 2*f*D
+    D = AIRFRAME.prop_diameter_mm
+    ideal = dataclasses.replace(AIRFRAME, duct_bore_mm=D + 2 * 0.003 * D)    # 0.3 %
+    assert ideal.tip_gap_thrust_loss == pytest.approx(0.03, abs=0.005)
+    blocked = dataclasses.replace(AIRFRAME, duct_bore_mm=D + 2 * 0.038 * D)  # 3.8 %
+    assert blocked.tip_gap_thrust_loss == pytest.approx(0.16, abs=0.005)
+    assert 0.0 < AIRFRAME.tip_gap_thrust_loss <= 1.0
 
 
-def test_disc_radius_is_measured_along_the_motor_axis():
-    # (L + D)/2, not L/sqrt(2) + D -- the latter is an axis-aligned bounding box and is
-    # not a radius. Conflating the two is how the round-duct check went wrong once.
-    assert AIRFRAME.prop_disc_radius_m == pytest.approx(
-        (AIRFRAME.motor_diagonal_mm + AIRFRAME.prop_diameter_mm) / 2000.0)
-
-
-def test_tight_tip_clearance_is_a_warning_not_an_error():
-    # 3.8 mm to the duct wall is a thrust margin, not a collision. If the module called
-    # it an error the build would be blocked for something that flies; if it called it
-    # nothing, the thrust penalty would be invisible. It is a warning.
+def test_a_tight_tip_gap_is_a_warning_not_an_error():
+    # 2 mm is a performance cost, not a fault. If the module called it an error the
+    # build would be blocked for something that flies; if it said nothing, the cost
+    # would be invisible. It is a warning.
     assert AIRFRAME.ok, f"the airframe should be buildable, problems: {AIRFRAME.problems}"
-    gaps = [w for w in AIRFRAME.warnings if "tip vortex" in w]
-    if 0.0 < (AIRFRAME.duct_mm - AIRFRAME.prop_envelope_mm) / 2.0 < 5.0:
-        assert gaps, "a sub-5 mm tip gap must warn about the vortex"
+    if AIRFRAME.tip_gap_thrust_loss > 0.05:
+        assert any("thrust loss" in w for w in AIRFRAME.warnings), (
+            "a lossy tip gap must warn about thrust")
+        assert not any("thrust loss" in p for p in AIRFRAME.problems)
 
 
 def test_rotor_frames_are_at_the_motors_not_the_duct_wall():
@@ -116,7 +159,8 @@ def test_rotor_frames_are_at_the_motors_not_the_duct_wall():
     x = float(m.group(1))
     assert x == pytest.approx(AIRFRAME.motor_offset_mm / 1000.0, abs=1e-6), (
         f"rotor_fl x is {x}, motor offset is {AIRFRAME.motor_offset_mm / 1000.0}")
-    assert x != pytest.approx(AIRFRAME.half_extent_m),         "rotor frames are back at the duct wall instead of the motor positions"
+    assert x != pytest.approx(AIRFRAME.half_extent_m), \
+        "rotor frames are back at the duct wall instead of the motor positions"
 
 
 # --- the consumers ---------------------------------------------------------

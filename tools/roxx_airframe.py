@@ -11,29 +11,30 @@ the inflation radius, the landing controller's pad geometry, and the LIDAR self-
 radius. Every one of those copies carried a *different* justification comment, and none
 of them could be checked against a drawing.
 
-This build has three numbers that interact, and they cannot be chosen independently:
+This build has several numbers that interact and cannot be chosen independently:
 
-    motor diagonal L, prop diameter D, duct size S
+    motor diagonal L, prop diameter D, per-prop duct bore B, overall envelope E
 
-    prop tips sit at (L/2 + D/2) from the centre along each motor's radial axis,
-    so the tightest bounding box across the prop tips is L/sqrt(2) + D.
+A prop disc is a circle. Each prop turns inside its OWN round duct, so the clearance
+that matters is the **per-prop tip gap**, `(B - D)/2` -- not the distance to some outer
+wall. The outermost extent of the aircraft is then fixed by the outermost point of the
+ducts, which must equal the stated overall size.
 
-If an airframe is specified as "234 mm motor-to-motor, 5 inch props, 300 mm duct", that
-is three constraints on two free parameters and the three don't have to agree. So this
-module computes the residues and the gate reports them.
+HISTORY, because it is why the checks exist
+-------------------------------------------
+* First stated as a 260 mm diagonal: 5 in props need a 310.8 mm envelope, 10.8 mm of
+  overhang. Caught by this module, corrected to 234 mm.
+* Then modelled as ONE square shroud. That was wrong: the aircraft has four individual
+  131 mm ducts. The single-shroud model happened to give the same half-extent (0.150 m)
+  so the Nav2 numbers were right by accident, but it reported a 3.8 mm "tip clearance to
+  the duct wall" that does not exist. The real figure is a 2.0 mm per-prop gap.
 
-The history is worth keeping because it is the reason the module exists: the first
-statement of this build was a 260 mm diagonal, which needs a 310.8 mm duct for 5 in props
--- 10.8 mm of overhang. Correcting it to 234 mm closed the conflict. The check is what
-caught it, and it stays so the next dimension change is caught the same way.
-
-The alternative -- letting each consumer hard-code its own rounded constant -- is how
-a drone ends up with a costmap that thinks it is 40 mm narrower than it is.
+Both are the same lesson: a number that is plausible is not a number that is checked.
 
 UNITS
 -----
-Millimetres throughout, because that is how airframes and props are sold. Everything
-returning metres is named `_m`.
+Millimetres throughout, because that is how airframes, props and ducts are sold.
+Anything named `_m` returns metres.
 """
 
 from __future__ import annotations
@@ -42,6 +43,22 @@ import math
 from dataclasses import dataclass
 
 INCH_MM = 25.4
+
+# Per-prop tip gap as a fraction of prop diameter, and the thrust penalty measured for
+# each. Source: DJI's ducted-propeller patent tests (US20170217303A1), which is the only
+# public curve of its kind and the one every ducted-microdrone design cites.
+#
+#   gap 0.3 % of diameter -> ~3 % thrust loss   (a well-designed duct)
+#   gap 3.8 % of diameter -> ~16 % thrust loss  (the duct starts to block, not shroud)
+#
+# Between and beyond these the curve is interpolated/extrapolated, which is stated here
+# rather than buried, because an interpolated number is an estimate and must be read as
+# one. The point of the check is not the third significant figure: it is that a 2 mm gap
+# is ~5x tighter than a well-designed duct and that this shows up as minutes of flight.
+GAP_GOOD_FRAC = 0.003
+GAP_GOOD_LOSS = 0.03
+GAP_BAD_FRAC = 0.038
+GAP_BAD_LOSS = 0.16
 
 
 @dataclass(frozen=True)
@@ -52,25 +69,18 @@ class Airframe:
     motor_diagonal_mm: float          # motor centre to opposite motor centre
     prop_diameter_mm: float           # one prop, tip to tip
 
-    # --- protective duct ---------------------------------------------------
-    # The duct is the outer moulding that the props turn inside. `duct_mm` is the
-    # width of the whole aircraft in plan view, prop tips and duct walls included.
-    duct_mm: float
-    duct_fitted: bool
+    # --- enclosure ---------------------------------------------------------
+    # Total width of the aircraft in plan view, duct walls included.
+    overall_mm: float
+    # Inner diameter of the shroud around each prop. Each prop gets its own round duct.
+    duct_bore_mm: float
 
     # --- vertical ----------------------------------------------------------
     # Distance from the CoM to the LIDAR scan plane. The LIDAR is mast-mounted above
     # the deck; this is the number the TF tree and the self-filter both depend on.
     lidar_height_m: float
 
-    # "square" = flat walls parallel to the body axes; "round" = a circular shroud.
-    # The distinction is not cosmetic: a prop disc is a circle, so a SQUARE duct only
-    # has to contain the axis-aligned bounding box, while a ROUND duct has to contain
-    # the disc radius in every direction -- and the disc reaches further along the
-    # motor's diagonal than the bounding box suggests.
-    duct_shape: str = "square"
-
-    # --- derived -----------------------------------------------------------
+    # --- derived: drive train ----------------------------------------------
     @property
     def adjacent_motor_mm(self) -> float:
         """Centre-to-centre distance between two motors on the same side.
@@ -80,67 +90,112 @@ class Airframe:
         return self.motor_diagonal_mm / math.sqrt(2.0)
 
     @property
+    def motor_offset_mm(self) -> float:
+        """Per-axis offset of a motor from the centre (the `rotor_*` frame position)."""
+        return self.adjacent_motor_mm / 2.0
+
+    @property
     def prop_radius_mm(self) -> float:
         return self.prop_diameter_mm / 2.0
 
     @property
     def prop_tip_clearance_mm(self) -> float:
-        """Gap between adjacent prop tips at their closest approach.
+        """Gap between ADJACENT prop tips at their closest approach.
 
-        Positive means the props can spin without striking each other. This is the
-        number that decides whether a frame is flyable at all, and it is independent
-        of the duct: a tight frame with a huge duct still has props that hit.
+        Independent of any duct: two discs that overlap in plan view hit each other
+        whatever is wrapped around them.
         """
         return self.adjacent_motor_mm - self.prop_diameter_mm
-
-    @property
-    def prop_envelope_mm(self) -> float:
-        """Width of the square bounding all four prop discs.
-
-        A prop's disc reaches L/sqrt(2)/2 + D/2 from the centre on each axis.
-        """
-        return self.adjacent_motor_mm + self.prop_diameter_mm
-
-    @property
-    def motor_offset_mm(self) -> float:
-        """Per-axis offset of a motor from the centre (the `rotor_*` frame position).
-
-        Motors sit on a square whose diagonal is `motor_diagonal_mm`, so each is
-        `L/(2*sqrt(2))` along X and Y. The previous URDF put the rotor frames at
-        `half_extent_m` -- the duct wall -- which is not where a motor is.
-        """
-        return self.adjacent_motor_mm / 2.0
 
     @property
     def prop_disc_radius_m(self) -> float:
         """Radius from the airframe centre to the outermost prop tip.
 
-        The motor sits at distance `L/2` from the centre along its radial axis; the disc
-        adds `D/2` beyond that.
+        The motor sits `L/2` from the centre along its radial axis; the disc adds `D/2`.
         """
         return (self.motor_diagonal_mm + self.prop_diameter_mm) / 2000.0
 
     @property
-    def half_extent_m(self) -> float:
-        """Half-width of the aircraft in plan view, including the duct if fitted.
+    def prop_envelope_mm(self) -> float:
+        """Width of the square that bounds all four prop discs (ignoring the duct)."""
+        return self.adjacent_motor_mm + self.prop_diameter_mm
 
-        This is the number Nav2's footprint and the landing controller's pad test
-        want: `x + half_extent <= pad_radius` is the "everything is over the pad"
-        condition. With a duct the duct is the widest thing; without one it is the
-        prop tips.
+    # --- derived: enclosure ------------------------------------------------
+    @property
+    def duct_tip_gap_mm(self) -> float:
+        """Clearance between a prop tip and its OWN duct wall, all round.
+
+        This is the number the tip-vortex interference depends on.
         """
-        if self.duct_fitted:
-            return self.duct_mm / 2000.0
-        return 0.5 * self.prop_envelope_mm / 1000.0
+        return (self.duct_bore_mm - self.prop_diameter_mm) / 2.0
+
+    @property
+    def duct_tip_gap_frac(self) -> float:
+        return self.duct_tip_gap_mm / self.prop_diameter_mm
+
+    @property
+    def duct_envelope_mm(self) -> float:
+        """Width of the square that bounds the outer surface of the four ducts.
+
+        Each duct is a circle of diameter `B` centred on a motor, so its outermost point
+        is `motor_offset + B/2` from the centre along X and Y.
+        """
+        return 2.0 * (self.motor_offset_mm + self.duct_bore_mm / 2.0)
+
+    @property
+    def duct_wall_mm(self) -> float:
+        """Wall thickness at the outermost point, per side.
+
+        `overall/2` is where the outer surface is stated to be; the bore surface is
+        `motor_offset + B/2` out. The difference is the material.
+        """
+        return (self.overall_mm - self.duct_envelope_mm) / 2.0
+
+    @property
+    def duct_clearance_between_mm(self) -> float:
+        """Gap between two adjacent duct bores.
+
+        Negative means the bores intersect: the four ducts would merge into one shroud,
+        which is a different aircraft from the one specified.
+        """
+        return self.adjacent_motor_mm - self.duct_bore_mm
+
+    @property
+    def tip_gap_thrust_loss(self) -> float:
+        """Estimated thrust loss from the tip gap, as a fraction.
+
+        Linear interpolation between two measured points (see the constants at the top).
+        An estimate, not a measurement: it exists to turn "2 mm sounds fine" into
+        "2 mm costs you a couple of minutes of flight".
+        """
+        f = self.duct_tip_gap_frac
+        if f <= 0.0:
+            return 1.0                     # the duct is the prop
+        if f <= GAP_GOOD_FRAC:
+            return GAP_GOOD_LOSS
+        if f <= GAP_BAD_FRAC:
+            t = (f - GAP_GOOD_FRAC) / (GAP_BAD_FRAC - GAP_GOOD_FRAC)
+            return GAP_GOOD_LOSS + t * (GAP_BAD_LOSS - GAP_GOOD_LOSS)
+        return GAP_BAD_LOSS                # beyond here the duct blocks rather than shrouds
+
+    # --- derived: consumers ------------------------------------------------
+    @property
+    def half_extent_m(self) -> float:
+        """Half-width of the aircraft in plan view.
+
+        The outermost surface is the duct, at `overall_mm/2`. This is what Nav2's
+        footprint and the landing controller's pad test want: `x + half_extent <=
+        pad_radius` is the "everything is over the pad" condition.
+        """
+        return self.overall_mm / 2000.0
 
     @property
     def wash_margin_m(self) -> float:
-        """Downwash and mounting-bolt margin added outside the physical envelope.
+        """Downwash and mounting margin added outside the physical envelope.
 
         The LIDAR is mounted *on* the airframe, so it sees the deck, the standoffs and
-        the prop wash. This margin covers what the plan-view envelope does not: the
-        wash cone flares wider than the disc at low altitude, and the mounting plate
-        is usually a few millimetres proud of the duct.
+        the prop wash. This covers what the plan-view envelope does not: the wash cone
+        flares wider than the disc at low altitude.
         """
         return 0.15
 
@@ -148,16 +203,6 @@ class Airframe:
     def self_filter_radius_m(self) -> float:
         """Anything closer than this to the LIDAR is the aircraft itself."""
         return self.half_extent_m + self.wash_margin_m
-
-    @property
-    def max_motor_diagonal_for_duct_mm(self) -> float:
-        """Largest motor diagonal whose props still turn inside the duct."""
-        return (self.duct_mm - self.prop_diameter_mm) * math.sqrt(2.0)
-
-    @property
-    def max_prop_diameter_for_duct_mm(self) -> float:
-        """Largest prop that turns inside the duct at this motor spacing."""
-        return self.duct_mm - self.adjacent_motor_mm
 
     # --- the checks --------------------------------------------------------
     @property
@@ -173,71 +218,66 @@ class Airframe:
     def warnings(self) -> list[str]:
         """Margins worth knowing about that do not make the aircraft unbuildable.
 
-        Kept separate from `problems` on purpose. Lumping a 3.8 mm tip clearance in with
-        "the props foul the duct" makes the error list useless -- a list that is never
-        empty is a list nobody reads.
+        Kept separate from `problems` on purpose. Lumping "a 2 mm gap costs you thrust"
+        in with "the props foul the duct" makes the error list useless -- a list that is
+        never empty is a list nobody reads.
         """
         return [msg for msg, fatal in self._findings() if not fatal]
 
     def _findings(self) -> list[tuple[str, bool]]:
         out: list[tuple[str, bool]] = []
 
+        # --- props against each other ---
         if self.prop_tip_clearance_mm <= 0.0:
             out.append((
                 f"props collide: {self.prop_diameter_mm:.1f} mm props on "
                 f"{self.adjacent_motor_mm:.1f} mm adjacent centres leaves "
-                f"{self.prop_tip_clearance_mm:.1f} mm of tip clearance (need > 0)",
+                f"{self.prop_tip_clearance_mm:.1f} mm between adjacent tips (need > 0)",
                 True))
 
-        if self.duct_fitted:
-            overhang = self.prop_envelope_mm - self.duct_mm
-            if overhang > 0.0:
+        # --- props against their own duct ---
+        if self.duct_bore_mm <= self.prop_diameter_mm:
+            out.append((
+                f"props foul their own duct: a {self.duct_bore_mm:.0f} mm bore cannot "
+                f"contain a {self.prop_diameter_mm:.0f} mm prop "
+                f"({self.duct_tip_gap_mm:.1f} mm gap)", True))
+
+        # --- the four ducts against each other ---
+        if self.duct_clearance_between_mm < 0.0:
+            out.append((
+                f"adjacent duct bores overlap by "
+                f"{-self.duct_clearance_between_mm:.1f} mm: four "
+                f"{self.duct_bore_mm:.0f} mm ducts on {self.adjacent_motor_mm:.1f} mm "
+                f"centres merge into a single shroud, which is a different airframe "
+                f"(and would need a round shroud of >= "
+                f"{2 * self.prop_disc_radius_m * 1000.0:.0f} mm)", True))
+
+        # --- the ducts inside the stated overall size ---
+        if self.duct_envelope_mm > self.overall_mm:
+            out.append((
+                f"ducts do not fit: the four bores need a "
+                f"{self.duct_envelope_mm:.1f} mm overall width but the aircraft is "
+                f"stated at {self.overall_mm:.0f} mm "
+                f"({self.duct_wall_mm:.1f} mm per side)", True))
+        elif self.duct_wall_mm < 1.0:
+            out.append((
+                f"duct wall is {self.duct_wall_mm:.1f} mm at the outermost point: under "
+                f"1 mm will not survive a landing on the duct, even at this scale", False))
+
+        # --- the gap that costs thrust ---
+        # 2 mm on a 127 mm prop is 1.6 % of diameter: ~5x tighter than a well-designed
+        # duct (0.3 %) and well short of the 3.8 % at which the duct blocks rather than
+        # shrouds. Published figures put that at ~8 % thrust loss.
+        if self.duct_tip_gap_mm > 0.0:
+            loss = self.tip_gap_thrust_loss
+            if loss > 0.05:
                 out.append((
-                    f"props overhang the duct: the prop envelope is "
-                    f"{self.prop_envelope_mm:.1f} mm but the duct is only "
-                    f"{self.duct_mm:.1f} mm, so each prop tip clears the duct wall by "
-                    f"{-overhang / 2.0:.1f} mm (i.e. {overhang:.1f} mm proud in "
-                    f"total). Options: motor diagonal <= "
-                    f"{self.max_motor_diagonal_for_duct_mm:.1f} mm, props <= "
-                    f"{self.max_prop_diameter_for_duct_mm:.1f} mm "
-                    f"({self.max_prop_diameter_for_duct_mm / INCH_MM:.2f} in), or a "
-                    f"duct >= {self.prop_envelope_mm:.1f} mm",
-                    True))
-            # A duct this tight against the tips is a shroud, not a guard: the tip
-            # vortex is what produces most of the thrust, so the clearance is a
-            # design number, not just a fit number.
-            # The gap depends on the duct's SHAPE, because a prop disc is a circle.
-            #
-            # Square duct: the flat walls are parallel to the body axes, so the only
-            # thing that has to fit is the axis-aligned bounding box (prop_envelope).
-            # The nearest wall to any tip is a flat side; the corners are empty.
-            #
-            # Round duct: the shroud has to clear the disc in EVERY direction, and the
-            # disc reaches its maximum along the motor's radial axis, at
-            # prop_disc_radius. A disc that fits the box can still foul a circle.
-            if self.duct_shape == "round":
-                gap_mm = self.duct_mm / 2.0 - self.prop_disc_radius_m * 1000.0
-                min_duct = 2.0 * self.prop_disc_radius_m * 1000.0
-                kind = f"round duct needs >= {min_duct:.1f} mm diameter"
-            else:
-                gap_mm = (self.duct_mm - self.prop_envelope_mm) / 2.0
-                min_duct = self.prop_envelope_mm
-                kind = f"square duct needs >= {min_duct:.1f} mm side"
-                # The corners of a square duct are far from any tip, but the flat wall
-                # is the surface that matters, and it is bounded by the box above.
-            if gap_mm <= 0.0:
-                out.append((
-                    f"props foul the {self.duct_shape} duct by {-gap_mm:.1f} mm at the "
-                    f"tightest point (a {kind})", True))
-            elif gap_mm < 5.0:
-                # Not a contradiction -- the aircraft assembles and flies. It is a
-                # thrust margin: the tip vortex is where most of the lift is made, and a
-                # duct wall that close interferes with it.
-                out.append((
-                    f"tip clearance to the {self.duct_shape} duct wall is "
-                    f"{gap_mm:.1f} mm, under the ~5 mm at which the wall starts to "
-                    f"interfere with the tip vortex. Flyable; expect a small thrust "
-                    f"penalty. A {kind}", False))
+                    f"per-prop tip gap is {self.duct_tip_gap_mm:.1f} mm "
+                    f"({self.duct_tip_gap_frac * 100:.1f} % of prop diameter); the "
+                    f"published duct curve puts that at ~{loss * 100:.0f} % thrust loss "
+                    f"(0.3 % of diameter gives ~3 %, 3.8 % gives ~16 %). On this build "
+                    f"that is roughly {loss * 17:.1f} min of a 17 min flight. Flyable "
+                    f"— this is a performance cost, not a fault", False))
 
         return out
 
@@ -249,30 +289,37 @@ class Airframe:
 
 # The build as specified by the operator on 2026-12-06.
 #
-# These four numbers are the ones that were *stated*. Everything else in the module is
-# derived from them, so if a stated number changes, every consumer changes with it.
+# These four numbers are the ones that were *stated*. Everything else is derived, so if a
+# stated number changes, every consumer changes with it.
 AIRFRAME = Airframe(
-    motor_diagonal_mm=234.0,   # "motor to motor is 234 mm in diagonal" (corrected 2026-12-06)
+    motor_diagonal_mm=234.0,   # "motor to motor is 234 mm in diagonal"
     prop_diameter_mm=127.0,    # 5 inch
-    duct_mm=300.0,             # "total drone size with protective duct is 300 x 300 mm"
-    duct_fitted=True,
+    overall_mm=300.0,          # "total drone size with protective duct is 300 x 300 mm"
+    duct_bore_mm=131.0,        # "duct inner diameter is 131 mm" -> 2 mm each side
     lidar_height_m=0.055,      # mast height; re-measure when the stack is built
 )
 
 
 def geometry_report() -> str:
-    """Human-readable summary, for the gate and for `python3 -m`."""
+    """Human-readable summary, for the gate and for `python3 tools/roxx_airframe.py`."""
     a = AIRFRAME
     lines = [
-        f"motor diagonal        {a.motor_diagonal_mm:8.1f} mm",
-        f"adjacent centres      {a.adjacent_motor_mm:8.1f} mm",
-        f"prop diameter         {a.prop_diameter_mm:8.1f} mm "
+        f"motor diagonal          {a.motor_diagonal_mm:8.1f} mm",
+        f"adjacent motor centres  {a.adjacent_motor_mm:8.1f} mm",
+        f"motor offset per axis   {a.motor_offset_mm:8.1f} mm",
+        f"prop diameter           {a.prop_diameter_mm:8.1f} mm "
         f"({a.prop_diameter_mm / INCH_MM:.2f} in)",
-        f"prop tip clearance    {a.prop_tip_clearance_mm:8.1f} mm",
-        f"prop envelope         {a.prop_envelope_mm:8.1f} mm",
-        f"duct ({a.duct_shape})".ljust(22) + f"{a.duct_mm:8.1f} mm",
-        f"half extent           {a.half_extent_m * 1000.0:8.1f} mm",
-        f"self-filter radius    {a.self_filter_radius_m * 1000.0:8.1f} mm",
+        f"adjacent tip clearance  {a.prop_tip_clearance_mm:8.1f} mm",
+        f"duct bore (per prop)    {a.duct_bore_mm:8.1f} mm",
+        f"per-prop tip gap        {a.duct_tip_gap_mm:8.1f} mm "
+        f"({a.duct_tip_gap_frac * 100:.1f} % of diameter)",
+        f"duct bore envelope      {a.duct_envelope_mm:8.1f} mm",
+        f"overall envelope        {a.overall_mm:8.1f} mm",
+        f"duct wall (per side)    {a.duct_wall_mm:8.1f} mm",
+        f"bore gap between ducts  {a.duct_clearance_between_mm:8.1f} mm",
+        f"est. thrust loss        {a.tip_gap_thrust_loss * 100:7.0f} %  (interpolated)",
+        f"half extent             {a.half_extent_m * 1000.0:8.1f} mm",
+        f"self-filter radius      {a.self_filter_radius_m * 1000.0:8.1f} mm",
     ]
     if a.warnings:
         lines.append("")

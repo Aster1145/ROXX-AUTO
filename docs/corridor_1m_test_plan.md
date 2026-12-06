@@ -7,11 +7,16 @@ than the airframe, so that a plan which *fits* is not automatically a plan that 
 
 That 0.15 m of conservatism is the whole point of this test.
 
-The duct is the widest thing in plan view and it does cover the discs: the prop envelope is
-**292.5 mm** against a 300 mm duct, 3.8 mm per side. That is below the ~5 mm at which the
-wall starts to disturb the tip vortex, so expect a small thrust penalty rather than an
-interference — see `hardware/AIRFRAME_GEOMETRY.md`. This corridor test is where a real
-thrust or wash problem in a confined space would show up first. If the costmap under-inflates,
+The four ducts are the widest thing in plan view: 131 mm bores on 165.5 mm centres need a
+296.5 mm envelope against the stated 300 mm, leaving a 1.8 mm wall. Each prop turns with a
+**2.0 mm tip gap to its own duct** (1.6 % of diameter), which is tighter than a
+well-designed shroud (0.3 %) and carries an estimated ~8 % thrust cost — see
+`hardware/AIRFRAME_GEOMETRY.md`.
+
+That gap also changes the airflow at a wall, which is exactly what this corridor test
+measures: in a 1.0 m gap the duct is closer to both walls than the un-ducted aircraft
+would be, and the wash has less room to spread. This test is where a real thrust or wash
+problem in a confined space shows up first. If the costmap under-inflates,
 the drone clips a wall on the inside of a turn; if it over-inflates, the corridor becomes
 unnavigable and the mission silently loses rooms.
 

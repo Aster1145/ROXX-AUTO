@@ -39,10 +39,15 @@ ros2_ws/src/**/models/*.blob
 *.blob.md5
 
 # --- Generated mission artifacts ---
-docs/reports/*.png
+# Bags are large and belong in external storage, not git. The GCS screenshot is NOT
+# generated noise: it is the evidence for the 50 all-or-nothing GCS points, and the flight
+# report template tells the crew to attach one. Excluding it made that instruction
+# unfollowable.
 docs/reports/*.bag
+docs/reports/*.db3
 docs/reports/*.csv
 !docs/reports/.gitkeep
+!docs/reports/*.png
 
 # --- Editors / OS ---
 .vscode/

@@ -157,7 +157,7 @@ def fuel_tsp_tour(
 ) -> List[Frontier]:
     """Order frontiers as an open nearest-neighbour tour, then 2-opt it.
 
-    Deterministic, O(n^2) per pass, n <= 12 — microseconds on a Pi 5.  Returns
+    Deterministic, O(n^2) per pass, n <= 12 — microseconds on a Q6A.  Returns
     the ordered frontier list (the exploration node pops from the front).
     """
     if not frontiers:

@@ -1,11 +1,14 @@
 # 1.0 m corridor test plan
 
-The scored arena's corridors are at least 1.0 m. The drone, with prop guards, has an
-airframe half-extent of **0.17 m**, so the geometric clearance on the centre line is
-0.33 m per side. Nav2's inflation radius is **0.35 m** — deliberately larger than the
-airframe, so that a plan which *fits* is not automatically a plan that *flew*.
+The scored arena's corridors are at least 1.0 m. The drone, with its protective duct, has
+an airframe half-extent of **0.15 m** (300 mm overall), so the geometric clearance on the
+centre line is 0.35 m per side. Nav2's inflation radius is **0.30 m** — deliberately larger
+than the airframe, so that a plan which *fits* is not automatically a plan that *flew*.
 
-That 0.02 m of conservatism is the whole point of this test. If the costmap under-inflates,
+That 0.15 m of conservatism is the whole point of this test. Note that the duct is the
+widest thing on the aircraft: the **prop tips reach 310.8 mm**, 10.8 mm outside the
+300 mm duct, so the duct does not actually cover the discs. This test is therefore the one
+that will find it if that interference matters in a corridor. If the costmap under-inflates,
 the drone clips a wall on the inside of a turn; if it over-inflates, the corridor becomes
 unnavigable and the mission silently loses rooms.
 

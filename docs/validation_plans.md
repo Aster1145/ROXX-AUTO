@@ -34,7 +34,7 @@ the mathematics closes. It is not a flight.
 |---|---|---|---|
 | VIO geometry (`roxx_vio`) | 14 | yes | no real rolling shutter, no texture-poor corridor, no IMU saturation |
 | Health-gated EKF (`roxx_state_fusion`) | 13 | yes | NIS gates are exercised on synthetic innovations, not on a VIO that drifts the way real VIO drifts at the end of a 1 m corridor |
-| LIDAR filter + normalisation | 14 + 12 | yes | a real A1M8 at 5.5 Hz with a dirty window |
+| LIDAR filter + normalisation | 14 + 12 | yes | a real C1 at 10 Hz with a dirty window |
 | Scan matcher | 12 | yes | a corridor with a single flat wall (the degenerate case) is covered analytically in `observability_threshold`, not flown |
 | GTSAM anchor | 10 | yes | GTSAM itself is a stub-level integration here (see below) |
 | Grid extractor | — | via artifact/wiring checks | pass-through detection through a 1.0 m doorway at 0.75 m altitude is a *geometric* claim: 15° down-tilt, band 0.14 m at 1.4 m range |

@@ -1,15 +1,14 @@
 // roxx_rplidar_driver/normalize_scan.cpp
 //
-// Resample a raw A1M8 scan onto a fixed, canonical angular grid.
+// Resample a raw RPLIDAR C1 scan onto a fixed, canonical angular grid.
 //
 // WHY THIS IS NOT OPTIONAL
 // ------------------------
-// The A1M8 does not deliver a scan with a fixed number of beams. Its firmware packs
+// The C1 does not deliver a scan with a fixed number of beams. Its firmware packs
 // however many samples it collected into the revolution, and the count varies from
-// scan to scan (typically 340-420 at 5.5 Hz) because the motor speed wanders by a few
-// percent with temperature and battery voltage. The angle increment reported in the
-// message is computed from the *measured* rotation rate, so it is also different every
-// scan.
+// scan to scan (nominally 500 at 10 Hz) because the motor speed wanders by a few
+// percent with temperature. The angle increment reported in the message is computed
+// from the *measured* rotation rate, so it is also different every scan.
 //
 // Three consumers silently break on that:
 //
@@ -22,7 +21,8 @@
 // * **Cartographer** is robust to this, but every "why is the map fuzzy in one
 //   direction" investigation ends here, so it is worth removing the variable.
 //
-// The fix is to resample onto a fixed 1-degree grid at a fixed reference angle. That
+// The fix is to resample onto a fixed 1-degree grid (coarser than the C1's 0.72-degree
+// beam, so this averages beams rather than duplicating them) at a fixed reference angle. That
 // makes every downstream comparison, log and replay directly comparable across scans
 // and across flights.
 

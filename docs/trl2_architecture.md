@@ -10,7 +10,7 @@ lost points or crashed the aircraft.
 
 ```
         ┌─────────── sensors ───────────┐
-        OAK-D Lite      RPLIDAR A1      IMX708 down     VL53L1X + PMW3901
+        OAK-D Lite      RPLIDAR C1      IMX708 down     VL53L1X + PMW3901
         (stereo+RGB-D)  (360° 2D scan)  (landing)       (height + ground velocity)
              │               │               │                │
         ┌────▼───────────────▼───────────────▼────────────────▼────┐

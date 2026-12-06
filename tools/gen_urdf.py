@@ -27,9 +27,9 @@ controller's own model belong to the airframe package, and putting them here wou
 two places to edit the same drone.
 
 The rotor links are present as *frames only*, because `roxx_landing_ctrl` needs the
-airframe's half-extent (0.17 m) to decide whether the pad is under the propellers or under
-the pads, and a number that lives only in a C++ constant cannot be checked against the
-hardware.
+airframe's half-extent to decide whether the pad is under the propellers or under the
+pads, and a number that lives only in a C++ constant cannot be checked against the
+hardware. The half-extent is read from `tools/roxx_airframe.py` -- never typed here.
 """
 
 from __future__ import annotations
@@ -45,6 +45,8 @@ OUT = ROOT / "hardware" / "urdf" / "roxx_x4.urdf"
 
 sys.path.insert(0, str(ROOT / "ros2_ws" / "src" / "roxx_bringup" / "launch"))
 from static_frames_publisher import load_frames, transforms_from_config  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools"))
+from roxx_airframe import AIRFRAME  # noqa: E402
 
 HEADER = """<?xml version="1.0"?>
 <!--
@@ -99,8 +101,9 @@ def build() -> str:
             links.append(name)
 
     # Rotor frames: positions are the airframe's, distances only, and they exist so that
-    # the landing controller's half-extent can be checked against a drawing.
-    half = 0.17
+    # the landing controller's half-extent can be checked against a drawing. The value
+    # comes from tools/roxx_airframe.py so there is one place to change it.
+    half = AIRFRAME.half_extent_m
     rotors = {
         "rotor_fl": (half, half, 0.045),
         "rotor_fr": (half, -half, 0.045),

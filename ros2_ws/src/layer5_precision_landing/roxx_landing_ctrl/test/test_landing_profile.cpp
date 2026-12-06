@@ -102,18 +102,24 @@ void test_descent_rate_is_monotonic_as_it_gets_lower()
 
 void test_lands_on_pad_geometry()
 {
-  // Pad radius 0.305, airframe half extent 0.17 -> 0.135 m of allowed offset.
+  // Pad radius 0.305, airframe half extent 0.15 -> 0.155 m of allowed offset.
+  const double limit = P.pad_radius_m - P.airframe_half_extent_m;
   CHECK(lands_on_pad(0.0));
-  CHECK(lands_on_pad(0.13));
-  CHECK(!lands_on_pad(0.20));
+  CHECK(lands_on_pad(limit - 0.01));
+  CHECK(lands_on_pad(limit));          // exactly at the edge still counts
+  CHECK(!lands_on_pad(limit + 0.03));
   CHECK(!lands_on_pad(0.40));
 }
 
 void test_align_tolerance_is_inside_the_pad()
 {
   // The tolerance must be tighter than the geometric limit, or the controller starts
-  // descending on a pose that cannot land on the pad.
-  CHECK(P.align_tolerance_m <= P.pad_radius_m - P.airframe_half_extent_m + 0.09);
+  // descending on a pose from which the airframe cannot sit on the pad.
+  //
+  // This used to allow a 0.09 m slack, which is 90 mm of "close enough" past the point
+  // where a prop hangs off the pad -- i.e. exactly the condition the test is named after.
+  const double geometric_limit = P.pad_radius_m - P.airframe_half_extent_m;
+  CHECK(P.align_tolerance_m <= geometric_limit);
 }
 
 void test_descent_time_is_seconds_not_minutes()

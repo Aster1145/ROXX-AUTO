@@ -18,12 +18,13 @@ This repository optimises the 460-point core first, then the three all-or-nothin
 
 | | |
 |---|---|
-| **Airframe** | `roxx_x4` — 4S quad, 7 in props, full **prop guards** (Rule 8.30). Parts list sums to **1462 g** (`tools/check_bom.py`); the endurance plan is built around a 1.85 kg ceiling, and the BOM check fails if the list climbs past it |
-| **Flight controller** | ArduCopter on F7, EKF3 with `EK3_SRC` switched to **ExternalNav** |
-| **Companion** | **Raspberry Pi 5 (8 GB)**, ROS 2 Jazzy, DDS on the local link only |
-| **Perception** | **OAK-D Lite** (stereo + aligned depth + RGB + VPU for YOLOv6n), **RPLIDAR A1** 360° 2D, **IMX708** downward for landing, **VL53L1X** + **PMW3901** for height and ground velocity |
+| **Airframe** | `roxx_x4` — **6S** quad, **5 in props**, 260 mm motor diagonal inside a **300 mm ducted frame** (Rule 8.30). 5 in flying mass is **1429 g**, inside the 1.40–1.60 kg build hull; `tools/check_bom.py` fails outside it |
+| **Flight controller** | **ZeroDrag Strix H7** (STM32H743, dual ICM42688P, DPS310), ArduCopter, EKF3 with `EK3_SRC` switched to **ExternalNav** |
+| **Companion** | **Radxa Dragon Q6A** (QCS6490, 12 TOPS NPU), ROS 2 Jazzy, DDS on the local link only |
+| **Perception** | **OAK-D Lite** (stereo + aligned depth + RGB + VPU), **RPLIDAR C1** 360° 2D at 10 Hz, **IMX708** downward for landing, **VL53L1X** + **PMW3901** for height and ground velocity |
+| **Power** | **6S1P Li-ion 5000 mAh** (108 Wh). Endurance is **17–29 min depending on draw** — not the 30 min competition cap. See `docs/endurance_30min_test_plan.md` |
 | **World origin** | **ArUco (nested 6×6) at the exit == (0,0,0)**, so return-to-origin and the autonomous exit are the same manoeuvre |
-| **Safety** | Rust **watchdog + blackbox** in its own process, no ROS linked, SCHED_FIFO 88 on core 0 |
+| **Safety** | Rust **watchdog + blackbox** in its own process, no ROS linked, SCHED_FIFO 88 on the A55 cluster |
 
 ---
 

@@ -17,7 +17,8 @@ is it delivering frames fast enough for the landing gate's 0.20 s staleness budg
 
 FORMAT MATTERS
 --------------
-On a Pi 5 the IMX708 through `unicam` usually gives YUYV at 480x480, not GREY. Publishing
+On the Q6A the IMX708 through the MIPI CSI pipeline usually gives YUYV at 480x480, not
+GREY. Publishing
 those packed bytes under an `rgb8` label makes the quality gate report `too_blurry` on a
 perfectly sharp frame, because the Y/U/Y/V pairs are interpreted as three colour channels.
 So the conversion happens here, where the format knowledge lives, and the *negotiated*

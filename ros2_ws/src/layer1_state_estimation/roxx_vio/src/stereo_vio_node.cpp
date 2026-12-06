@@ -7,7 +7,7 @@
 // ---------------------------------------------------
 // This node is a *thin, reviewable* ROS 2 wrapper around the OAK-D's own on-sensor
 // VIO and the IMU-aided feature prediction in imu_feature_prediction.hpp.  The
-// heavy photometric/IMU optimisation is not reimplemented here: on a Pi 5 that is
+// heavy photometric/IMU optimisation is not reimplemented here: on the Q6A that is
 // neither achievable at 30 Hz nor wise.  The wrapper's job is the part that is
 // project-specific and where bugs actually live:
 //

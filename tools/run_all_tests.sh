@@ -150,6 +150,9 @@ run_py bag_eval        "$ROOT/tools/bag_scripts"                                
 run_py downward_cam    $S/roxx_drivers/roxx_downward_cam                          "test"  "$ROOT/roxx_core"
 run_py bench_logic     "$ROOT/tools/benchmarks"                                    ""      "$ROOT/roxx_core"
 run_py bringup         $S/roxx_bringup                                           "test"  "$ROOT/roxx_core"
+# Airframe geometry: every derived constant (Nav2 footprint, inflation, landing
+# half-extent, LIDAR self-filter) must match tools/roxx_airframe.py.
+run_py airframe        "$ROOT/tools"                                              "test_airframe.py" "$ROOT/tools"
 
 echo
 echo "=== Rust (needs cargo; skipped when absent) ==========================="

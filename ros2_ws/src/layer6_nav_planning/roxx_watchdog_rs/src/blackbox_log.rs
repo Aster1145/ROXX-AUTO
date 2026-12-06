@@ -21,8 +21,8 @@
 //!   earlier records.
 //!
 //! Every record carries a monotonic sequence number and a wall-clock timestamp, so a
-//! clock jump (the Pi 5 boots without RTC and NTP arrives late) is detectable rather
-//! than silent.
+//! clock jump (the Q6A boots without a battery-backed RTC and NTP arrives late) is
+//! detectable rather than silent.
 //!
 //! # Durability
 //!
@@ -31,8 +31,10 @@
 //! * `decision` and `boot` records are fsync'd immediately: a lost decision record
 //!   costs the whole point of the blackbox.
 //!
-//! On a Pi 5 SD card an fsync is ~1 ms, and a decision changes at most a few times
-//! per mission, so the immediate-fsync path is free.
+//! On the Q6A's NVMe an fsync is well under 1 ms, and a decision changes at most a few
+//! times per mission, so the immediate-fsync path is free. This was written for a Pi 5
+//! SD card (~1 ms) and the move to NVMe only widens the margin; the batching is kept
+//! because the argument holds on both.
 
 use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Write};
@@ -223,7 +225,7 @@ impl Blackbox {
                 degraded: false,
             }),
             Err(e) => {
-                // Fall back to a temp file, which on a Pi 5 may be tmpfs (so the
+                // Fall back to a temp file, which on the Q6A may be tmpfs (so the
                 // records die with the power, but they at least survive until then).
                 let fallback = std::env::temp_dir().join("roxx_blackbox_fallback.log");
                 eprintln!(

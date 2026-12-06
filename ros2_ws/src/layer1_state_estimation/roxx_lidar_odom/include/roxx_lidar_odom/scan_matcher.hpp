@@ -84,7 +84,7 @@ struct Point2
  * Occupancy grid used as the matching target, kept deliberately tiny.
  *
  * 0.05 m cells over a 12 x 12 m window is 57 600 cells = 57 KB of int8.  That fits in
- * L2 and the whole correlation search runs in ~4 ms on a Pi 5 core, which is what
+ * L2 and the whole correlation search runs in ~4 ms on a Q6A core, which is what
  * makes it viable at 5.5 Hz alongside everything else.
  */
 class ScoreGrid

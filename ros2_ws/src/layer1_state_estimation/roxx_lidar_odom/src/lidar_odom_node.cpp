@@ -114,7 +114,7 @@ private:
     // ---- 2. prior from the motion model ---------------------------------
     // The prior is the last matched pose advanced by the *odometry delta*, not the
     // last pose held constant. Holding it constant makes the search window work
-    // twice as hard at 5.5 Hz and 0.45 m/s.
+    // twice as hard at 10 Hz and 0.45 m/s.
     Pose2 prior = last_pose_;
     if (have_last_) {
       prior = predict_prior();
@@ -188,7 +188,7 @@ private:
   Pose2 predict_prior()
   {
     // Constant-velocity in the scan frame: extrapolate one scan period using the
-    // last *two* matched poses. At 5.5 Hz and 0.45 m/s that is 8 cm, well inside the
+    // last *two* matched poses. At 10 Hz and 0.45 m/s that is 4.5 cm, well inside the
     // 30 cm search window even if the drone doubles its speed.
     return Pose2{
       last_pose_.x + (last_pose_.x - prev_pose_.x),

@@ -1,6 +1,6 @@
 // roxx_drivers/roxx_rplidar_driver/rplidar_node.cpp
 //
-// Owns the RPLIDAR A1M8 serial port and publishes two scans:
+// Owns the RPLIDAR C1 serial port and publishes two scans:
 //
 //   /roxx/lidar/scan_raw       exactly what the sensor said, unfiltered
 //   /roxx/lidar/scan_filtered  canonical 1-degree grid, self-filtered, de-speckled
@@ -38,6 +38,7 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -73,8 +74,10 @@ public:
       close();
       return false;
     }
-    cfsetispeed(&tio, B115200);
-    cfsetospeed(&tio, B115200);
+    // The C1 talks the high-speed protocol at 460800; at 115200 a 10 Hz scan of 500
+    // beams does not fit in the wire time and every second revolution is truncated.
+    cfsetispeed(&tio, B460800);
+    cfsetospeed(&tio, B460800);
     tio.c_cflag |= (CLOCAL | CREAD);
     tio.c_cflag &= ~PARENB;
     tio.c_cflag &= ~CSTOPB;
@@ -166,10 +169,11 @@ public:
 
   bool set_motor_pwm(uint16_t pwm)
   {
-    // A1M8 wants ~70 % duty for 5.5 Hz. 0x200 is 512/1023.
-    uint8_t buf[3] = {0xF0, static_cast<uint8_t>(pwm & 0xFF),
-      static_cast<uint8_t>((pwm >> 8) & 0xFF)};
-    write_bytes(buf, 3);
+    // The C1 spins at its own nominal 10 Hz under the high-speed protocol and does not
+    // accept the A1's motor-PWM command (0xF0). Sending it is silently ignored by the
+    // firmware, which is worse than not sending it: it looks like the speed was set.
+    // Kept as a no-op so the call site reads the same; `pwm` is logged, not obeyed.
+    (void)pwm;
     return true;
   }
 
@@ -217,6 +221,10 @@ public:
   {
     port_ = declare_parameter<std::string>("serial_port", "/dev/ttyUSB0");
     motor_pwm_ = static_cast<uint16_t>(declare_parameter<int>("motor_pwm", 512));
+    scan_rate_hz_ = declare_parameter<double>("scan_rate_hz", 10.0);
+    if (!(scan_rate_hz_ > 0.0)) {
+      throw std::invalid_argument("scan_rate_hz must be positive");
+    }
     frame_id_ = declare_parameter<std::string>("frame_id", "rplidar_link");
     filter_.self_filter_radius_m = declare_parameter<double>("self_filter_radius_m", 0.30);
     filter_.max_useful_range_m = declare_parameter<double>("max_useful_range_m", 8.0);
@@ -337,8 +345,8 @@ private:
         std::max(1e-6, (scan.angles.back() - scan.angles.front()) /
         static_cast<double>(scan.angles.size() - 1)));
       raw_msg.time_increment = 0.0f;
-      raw_msg.scan_time = 1.0f / 5.5f;
-      raw_msg.range_min = 0.15f;
+      raw_msg.scan_time = scan_period_s();
+      raw_msg.range_min = 0.05f;
       raw_msg.range_max = 12.0f;
       raw_msg.ranges = scan.ranges;
       raw_pub_->publish(raw_msg);
@@ -360,9 +368,12 @@ private:
     out.angle_min = static_cast<float>(g.angle_min);
     out.angle_max = static_cast<float>(g.angle_max);
     out.angle_increment = static_cast<float>(g.angle_increment);
-    out.time_increment = 1.0f / 5.5f / 360.0f;
-    out.scan_time = 1.0f / 5.5f;
-    out.range_min = 0.15f;
+    // A LaserScan's time_increment is the interval between two beams in this message,
+    // so it is the revolution period divided by the beam count -- using the beam count
+    // of the *output* grid, not the sensor's.
+    out.time_increment = static_cast<float>(scan_period_s() / static_cast<double>(canonical.size()));
+    out.scan_time = scan_period_s();
+    out.range_min = 0.05f;
     out.range_max = 12.0f;
     out.ranges = canonical;
     filtered_pub_->publish(out);
@@ -372,7 +383,7 @@ private:
     quality_pub_->publish(qmsg);
 
     good_scans_ += usable_for_mapping(quality, min_confidence_) ? 1 : 0;
-    if (++total_scans_ % 55 == 0) {           // every ~10 s at 5.5 Hz
+    if (++total_scans_ % 100 == 0) {          // every ~10 s at 10 Hz
       RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), 12000,
         "scan %zu: %d/%d beams valid (%.0f%%), %d speckle removed, %.0f%% usable",
         total_scans_, quality.valid_beams, quality.total_beams,
@@ -395,7 +406,7 @@ private:
     st.level = level;
     st.name = "roxx_rplidar: " + port_;
     st.message = message;
-    st.hardware_id = "RPLIDAR A1M8";
+    st.hardware_id = "RPLIDAR C1";
     arr.status.push_back(st);
     diag_pub_->publish(arr);
   }
@@ -403,6 +414,13 @@ private:
   std::string port_;
   std::string frame_id_;
   uint16_t motor_pwm_{512};
+  double scan_rate_hz_{10.0};
+
+  /// Revolution period. The C1 is a fixed-rate device: the period is a sensor property,
+  /// not something this node derives from an observed beam count, because a dropped
+  /// half-revolution would then halve the reported scan_time instead of showing up as a
+  /// hole in the data.
+  double scan_period_s() const { return 1.0 / scan_rate_hz_; }
   ScanFilterParams filter_;
   double min_confidence_{0.35};
   bool publish_raw_{true};

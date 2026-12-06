@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Survivor detection node: OAK-D RGB + depth -> tagged survivors on the 1 m grid.
 
-Pipeline (one frame, ~15 Hz on the Pi 5 with YOLOv6n on the Myriad X):
+Pipeline (one frame, ~15 Hz on the Q6A with YOLOv6n -- on the Q6A's own 12 TOPS NPU):
 
     /oakd/rgb/image_raw ──► YOLOv6n (VPU)  ──► boxes  ──┐
     /oakd/stereo/image_raw + /oakd/depth ──► depth  ────┤

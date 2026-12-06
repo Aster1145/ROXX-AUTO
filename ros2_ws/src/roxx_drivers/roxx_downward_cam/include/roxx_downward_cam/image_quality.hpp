@@ -16,7 +16,7 @@
 // blurry square), so the confidence gate in marker_pose does not catch it. Nothing in the
 // existing stack measures blur.
 //
-// So this header measures it, cheaply enough to run at 30 Hz on one Pi 5 core, and answers
+// So this header measures it, cheaply enough to run at 30 Hz on one Q6A core, and answers
 // one question per frame: may the landing controller use it?
 //
 // THE METRIC

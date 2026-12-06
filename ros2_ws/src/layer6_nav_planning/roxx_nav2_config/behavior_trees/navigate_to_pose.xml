@@ -6,11 +6,17 @@
   run through it. It differs from the stock Nav2 tree in two ways, both of which exist
   because of this specific mission.
 
-  1. **Localisation gate first.** Before planning anything, wait until
-     /roxx/localisation/trustworthy says the EKF innovations are consistent. Nav2
-     cannot tell a good map->odom from a stale one; a plan built on a stale transform
-     is a plan through a wall. The gate lives here rather than in the costmap because
-     a costmap cannot refuse to plan and the BT can.
+  1. **Transform gate first.** Before planning anything, wait until odom->base_link
+     actually exists. This is the stock TransformAvailable condition and it is what
+     makes the tree fail loudly instead of silently planning against an identity
+     transform and flying into a wall.
+
+     An earlier draft of this tree used a custom "LocalisationTrusted" node. That node
+     does not exist in this repo, and a BT that refers to a missing node fails to load
+     entirely - the drone simply never moves, which costs the whole mission and looks
+     like a Nav2 bug. The localisation trust gate lives where it can be enforced
+     honestly instead: the frontier planner refuses to publish a goal while trust is
+     false.
 
   2. **Bounded recovery.** The stock tree retries forever. Here the SequenceStar gives
      up after three recovery cycles so the mission manager's clock owns the sortie,
@@ -30,10 +36,10 @@
         <RateController hz="1.0">
           <RecoveryNode number_of_retries="1" name="ComputePathToPose">
             <Fallback>
-              <LocalisationTrusted/>
+              <TransformAvailable from="base_link" to="odom"/>
               <Sequence>
                 <Wait wait_duration="0.5"/>
-                <LocalisationTrusted/>
+                <TransformAvailable from="base_link" to="odom"/>
               </Sequence>
             </Fallback>
             <ClearEntireCostmap name="ClearGlobalCostmap-Context"

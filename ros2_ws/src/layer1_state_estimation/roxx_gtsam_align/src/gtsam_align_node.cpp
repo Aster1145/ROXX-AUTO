@@ -33,6 +33,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "geometry_msgs/msg/pose_stamped.hpp"
 #include "geometry_msgs/msg/pose_with_covariance_stamped.hpp"
+#include "geometry_msgs/msg/pose_with_covariance_stamped.hpp"
 #include "geometry_msgs/msg/transform_stamped.hpp"
 #include "std_msgs/msg/bool.hpp"
 #include "std_msgs/msg/string.hpp"
@@ -68,6 +69,15 @@ public:
       "/roxx/landing/target", rclcpp::QoS(10),
       std::bind(&GtsamAlignNode::on_target, this, std::placeholders::_1));
 
+    // The origin anchor in roxx_marker_detector decides *when* the world may be pinned
+    // (it is the node that can see the marker up close and standing still). It then
+    // publishes its conclusion here. This node remains the only writer of map->odom, so
+    // the decision and the transform are separated on purpose: a decision can be
+    // audited, a transform broadcast cannot.
+    anchor_sub_ = create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>(
+      "/roxx/origin/anchor", rclcpp::QoS(1).transient_local(),
+      std::bind(&GtsamAlignNode::on_anchor_decision, this, std::placeholders::_1));
+
     anchored_pub_ = create_publisher<std_msgs::msg::Bool>(
       "/roxx/origin/anchored", rclcpp::QoS(1).transient_local());
     status_pub_ = create_publisher<std_msgs::msg::String>(
@@ -88,6 +98,32 @@ public:
   }
 
 private:
+  /// Adopt a locked anchor from the origin-anchor node.
+  void on_anchor_decision(
+    const geometry_msgs::msg::PoseWithCovarianceStamped::SharedPtr msg)
+  {
+    if (est_.locked()) {
+      return;                      // already pinned; never move the origin mid-mission
+    }
+    // Feed it in as if it were a marker observation, then lock. This keeps a single
+    // code path for "the anchor is the inverse of the marker pose in odom".
+    Rigid2 marker_in_odom;
+    marker_in_odom.x = -msg->pose.pose.position.x;
+    marker_in_odom.y = -msg->pose.pose.position.y;
+    const auto & q = msg->pose.pose.orientation;
+    const double yaw = std::atan2(
+      2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z));
+    marker_in_odom.yaw = -yaw;
+    est_.observe(marker_in_odom);
+    // Lock immediately: the anchor node has already applied its own (stricter) gates.
+    if (est_.observations() >= 1 && est_.lock()) {
+      RCLCPP_INFO(get_logger(),
+        "map->odom pinned from /roxx/origin/anchor: (%.3f, %.3f, %.1f deg)",
+        est_.estimate().x, est_.estimate().y, est_.estimate().yaw * 180.0 / M_PI);
+      publish_transform();
+    }
+  }
+
   void on_target(const roxx_interfaces::msg::LandingTargetPose::SharedPtr msg)
   {
     // Only consume observations good enough to define (or correct) the world. A
@@ -196,6 +232,8 @@ private:
   AnchorEstimator est_;
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
   rclcpp::Subscription<roxx_interfaces::msg::LandingTargetPose>::SharedPtr target_sub_;
+  rclcpp::Subscription<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr
+    anchor_sub_;
   rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr anchored_pub_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr status_pub_;
   rclcpp::Service<roxx_interfaces::srv::SetOriginAnchor>::SharedPtr srv_;

@@ -1,0 +1,37 @@
+# ROXX AirMouse — stereo VIO (OAK-D Lite + IMU).
+#
+# The VIO is the *front end*: it produces a smooth, locally consistent odometry that the
+# EKF fuses and GTSAM later corrects. It is never asked for an absolute pose, which is why
+# it publishes in `odom` and never in `map`.
+stereo_vio_node:
+  ros__parameters:
+    # Frames. `map->odom` belongs to roxx_gtsam_align alone; this node must not publish it.
+    map_frame: ""
+    base_frame: base_link
+    camera_frame: oakd_link
+
+    # Mount, mirrored from global_frames.yaml. If these disagree with the TF tree, every
+    # feature is projected to the wrong place and VIO drifts in a bias that looks like
+    # a bad IMU.
+    mount_offset_x: 0.100
+    mount_offset_y: 0.020
+    mount_offset_z: 0.030
+    mount_pitch_deg: 15.0
+
+    # Do not publish odom->base_link: the EKF owns that transform.
+    publish_tf: false
+
+    # Below this the feature set is too small to lock a scale; report lost rather than
+    # report a confident wrong pose. 40 features at 640x480 is ~1 per 7700 px, which is
+    # what a textureless arena wall legitimately produces.
+    min_features_for_lock: 40
+
+    # A 1 s gap in features is a wall of blank MDF, not a reason to give up; 2.5 s means
+    # the drone has been staring at nothing and the EKF should switch to dead reckoning.
+    declare_lost_after_s: 2.5
+
+    # Measurement sigmas fed to the EKF. These are *per-axis* and deliberately different:
+    # stereo yaw is derived from the baseline and is far worse than its translation.
+    sigma_xy_m: 0.02
+    sigma_z_m: 0.05
+    sigma_yaw_rad: 0.015

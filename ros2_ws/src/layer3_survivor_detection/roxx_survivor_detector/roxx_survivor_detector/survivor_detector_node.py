@@ -6,7 +6,7 @@ Pipeline (one frame, ~15 Hz on the Pi 5 with YOLOv6n on the Myriad X):
     /oakd/rgb/image_raw ──► YOLOv6n (VPU)  ──► boxes  ──┐
     /oakd/stereo/image_raw + /oakd/depth ──► depth  ────┤
                                                          ├─► DepthProjector ──►
-    /roxx/pose/fused + /roxx/localisation/trustworthy ───┘        │
+    /roxx/odom/fused + /roxx/localisation/trustworthy ───┘        │
                                                                   ▼
                                               SurvivorDeduplicator (XY NMS)
                                                                   │
@@ -202,16 +202,16 @@ if _HAVE_ROS:                                            # pragma: no cover
             self.depth_patch: List[float] = []
 
             self.create_subscription(
-                PoseWithCovarianceStamped, "/roxx/pose/fused", self._on_pose, 5)
+                PoseWithCovarianceStamped, "/roxx/odom/fused", self._on_pose, 5)
             self.create_subscription(Bool, "/roxx/localisation/trustworthy",
                                      self._on_trust, 1)
-            self.create_subscription(CameraInfo, "/oakd/rgb/camera_info",
+            self.create_subscription(CameraInfo, "/oak/rgb/camera_info",
                                      self._on_camera_info, 1)
             # In the real stack a depthai node publishes detections; the blob is run
             # on the Myriad X, so this node never sees the raw RGB.
             self.create_subscription(String, "/oakd/detections_json",
                                      self._on_detections_json, 5)
-            self.create_subscription(Image, "/oakd/aligned_depth",
+            self.create_subscription(Image, "/roxx/oakd/depth_gated",
                                      self._on_depth, 1)
 
             latched = None

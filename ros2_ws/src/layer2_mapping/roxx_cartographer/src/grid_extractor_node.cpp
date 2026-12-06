@@ -81,7 +81,7 @@ public:
       "/scan", rclcpp::SensorDataQoS(),
       std::bind(&GridExtractorNode::on_scan, this, std::placeholders::_1));
     pose_sub_ = create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>(
-      "/roxx/pose/fused", rclcpp::SensorDataQoS(),
+      "/roxx/odom/fused", rclcpp::SensorDataQoS(),
       std::bind(&GridExtractorNode::on_pose, this, std::placeholders::_1));
     trust_sub_ = create_subscription<std_msgs::msg::Bool>(
       "/roxx/localisation/trustworthy", rclcpp::QoS(1),

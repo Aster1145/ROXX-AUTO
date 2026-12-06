@@ -19,10 +19,12 @@
 <root main_tree_to_execute="HoverRelocalise">
   <BehaviorTree ID="HoverRelocalise">
     <Sequence name="HoverAndRelocalise">
-      <StopMotion/>
+      <!-- Stop first: the mission manager cancels the Nav2 goal, then a hover is a
+           zero-velocity command. Spin and BackUp are real Nav2 behaviours and are
+           safe at 0.75 m AGL in a 1 m corridor because both are bounded below. -->
       <RoundRobin name="RelocalisationManoeuvres">
         <Wait wait_duration="2.0"/>
-        <Spin spin_dist="3.14"/>
+        <Spin spin_dist="1.57"/>
         <BackUp backup_dist="0.20" backup_speed="0.08"/>
       </RoundRobin>
     </Sequence>

@@ -17,12 +17,12 @@
 <root main_tree_to_execute="ReturnToOrigin">
   <BehaviorTree ID="ReturnToOrigin">
     <Sequence name="ReturnAndLand">
-      <!-- 1. Only fly home on a pose we trust. -->
-      <Fallback name="WaitForTrust">
-        <LocalisationTrusted/>
+      <!-- 1. Only fly home on a pose we trust: the transform must exist. -->
+      <Fallback name="WaitForTransform">
+        <TransformAvailable from="base_link" to="odom"/>
         <Sequence>
           <Wait wait_duration="0.5"/>
-          <LocalisationTrusted/>
+          <TransformAvailable from="base_link" to="odom"/>
         </Sequence>
       </Fallback>
 
@@ -32,9 +32,13 @@
       <SubTree ID="NavigateRecovery" file="navigate_to_pose.xml" goal="{origin}"
                path="{path}"/>
 
-      <!-- 3. Settle, then descend. -->
+      <!-- 3. Settle, then hand the descent to roxx_landing_ctrl.
+              "LandInPlace" is not a Nav2 node - the descent is a scalar problem
+              with no 2D costmap solution, and it is owned by roxx_landing_ctrl
+              (see roxx_landing_ctrl/include/roxx_landing/landing_profile.hpp).
+              The mission manager calls that node's /roxx/landing/start service after
+              this tree returns, so the tree's job ends at the settle. -->
       <Wait wait_duration="4.0"/>
-      <LandInPlace/>
     </Sequence>
   </BehaviorTree>
 </root>

@@ -1,0 +1,59 @@
+# ROXX AirMouse — MAVROS bridge to ArduCopter.
+#
+# MAVROS is the boundary between "our software" and "the autopilot that actually flies".
+# Its parameters are worth understanding rather than copying from a tutorial, because
+# every one of them changes either the *rate* at which our estimates reach the
+# autopilot or the *authority* the autopilot has over them.
+mavros:
+  ros__parameters:
+    fcu_url: "udp://:14550@192.168.144.12:14555"   # 900 MHz telemetry radio
+    gcs_url: ""                                     # no second GCS: we are the GCS
+    target_system_id: 1
+    target_component_id: 1
+    fcu_protocol: "v2.0"
+    # 100 Hz heartbeat monitoring. A 1 Hz heartbeat is the MAVLink default and is far
+    # too slow to distinguish "the radio is briefly congested" from "the link is gone";
+    # the watchdog's escalation ladder is built on 50 ms resolution.
+    conn_heartbeat_msec: 100
+    conn_timeout: 5.0
+
+mavros/local_position:
+  ros__parameters:
+    # Vision pose in, odometry out. ArduCopter EKF3 consumes VISION_POSITION_ESTIMATE
+    # (or ODOMETRY) and fuses it with the IMU; it does *not* accept a pose that arrives
+    # with a jumped timestamp, which is why `use_in_mavlink` is off and the frame
+    # conventions below are explicit rather than inferred.
+    frame_id: "map"
+    child_frame_id: "base_link"
+    # The EKF publishes odom->base_link; this node must not publish it as well.
+    tf:
+      send: false
+      frame_id: "map"
+      child_frame_id: "base_link"
+    # 20 Hz matches the EKF output rate; sending faster than the estimator produces new
+    # information just makes the autopilot's buffer deeper.
+    rate_limit_hz: 20.0
+
+mavros/imu:
+  ros__parameters:
+    frame_id: "imu_link"
+    # Do not extra-fuse the raw IMU into robot_localization: the ArduCopter EKF3 already
+    # fuses it at 1 kHz and sends back a filtered attitude. Fusing it twice double-counts
+    # the same measurement and makes the covariance optimistic.
+    use_in_ekf: false
+
+mavros/setpoint_raw:
+  ros__parameters:
+    # Off: the only velocity source the autopilot accepts during a mission is the Nav2
+    # controller via /roxx/cmd_vel -> MAVROS setpoint_velocity. A second setpoint
+    # publisher is a way to fly the drone from two places at once.
+    enabled: false
+
+mavros/param:
+  ros__parameters:
+    # Pulled on connect so the blackbox records the actual autopilot configuration, not
+    # the one we think we flashed.
+    fetch_on_connect: ["ATC_ANG_RLL_P", "ATC_ANG_PIT_P", "ATC_RAT_RLL_P",
+                       "EK3_SRC1_POSXY", "EK3_SRC1_VELXY", "EK3_SRC1_YAW",
+                       "WPNAV_SPEED", "WPNAV_SPEED_UP", "WPNAV_SPEED_DN",
+                       "FS_THR_ENABLE", "FS_GCS_ENABLE", "BATT_LOW_VOLT"]

@@ -4,9 +4,9 @@
   <name>roxx_bringup</name>
   <version>0.9.0</version>
   <description>
-    Bring-up and launch orchestration for the ROXX AirMouse stack: global frame
-    conventions, QoS profiles, CPU affinity and the four top-level launch files
-    (sensors only, mapping + teleop, full mission, simulation).
+    Bring-up, launch orchestration and the ground control station for the ROXX AirMouse
+    stack: global frame conventions, QoS profiles, CPU affinity, the ordered mission
+    launch, and the read-only GCS bridge that renders the scored grid and survivor tags.
   </description>
   <maintainer email="roxx@nidar.local">ROXX Team</maintainer>
   <license>MIT</license>
@@ -16,6 +16,34 @@
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>roxx_interfaces</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+
+  <!-- Nodes this launch starts. Listed so that `rosdep install` on a fresh image pulls
+       everything the mission needs, rather than the operator discovering a missing
+       package at the launch pad. -->
+  <exec_depend>roxx_watchdog_rs</exec_depend>
+  <exec_depend>roxx_rplidar_driver</exec_depend>
+  <exec_depend>roxx_oakd_bridge</exec_depend>
+  <exec_depend>roxx_optflow_tof</exec_depend>
+  <exec_depend>roxx_vio</exec_depend>
+  <exec_depend>roxx_lidar_odom</exec_depend>
+  <exec_depend>roxx_state_fusion</exec_depend>
+  <exec_depend>roxx_gtsam_align</exec_depend>
+  <exec_depend>roxx_cartographer</exec_depend>
+  <exec_depend>roxx_survivor_detector</exec_depend>
+  <exec_depend>roxx_frontier_planner</exec_depend>
+  <exec_depend>roxx_nbv_3d</exec_depend>
+  <exec_depend>roxx_marker_detector</exec_depend>
+  <exec_depend>roxx_landing_ctrl</exec_depend>
+  <exec_depend>roxx_mission_manager</exec_depend>
+  <exec_depend>roxx_nav2_config</exec_depend>
+
+  <test_depend>ament_cmake_pytest</test_depend>
+  <test_depend>python3-pytest</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

@@ -43,7 +43,7 @@ public:
       "/roxx/odom/vio", rclcpp::SensorDataQoS(),
       std::bind(&StateFusionNode::on_vio, this, std::placeholders::_1));
     lidar_sub_ = create_subscription<nav_msgs::msg::Odometry>(
-      "/roxx/odom/lidar", rclcpp::SensorDataQoS(),
+      "/roxx/lidar_odom/pose", rclcpp::SensorDataQoS(),
       std::bind(&StateFusionNode::on_lidar, this, std::placeholders::_1));
     twist_sub_ = create_subscription<geometry_msgs::msg::TwistWithCovarianceStamped>(
       "/roxx/velocity/optflow", rclcpp::SensorDataQoS(),

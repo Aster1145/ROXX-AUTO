@@ -14,9 +14,14 @@
 <root main_tree_to_execute="AbortLandInPlace">
   <BehaviorTree ID="AbortLandInPlace">
     <Sequence name="StopAndLand">
-      <StopMotion/>
+      <!-- Cancel whatever Nav2 is doing. This is the stock node and it is the only
+           thing an abort tree should ever do to the planner. -->
+      <CancelControl/>
       <Wait wait_duration="0.5"/>
-      <LandInPlace/>
+      <!-- The descent itself is roxx_landing_ctrl's /roxx/flight/land service; a BT
+           cannot call a service without a custom node, and a custom node that might be
+           missing is exactly what an abort path must not depend on. The mission
+           manager calls the service from its own ABORT transition. -->
     </Sequence>
   </BehaviorTree>
 </root>

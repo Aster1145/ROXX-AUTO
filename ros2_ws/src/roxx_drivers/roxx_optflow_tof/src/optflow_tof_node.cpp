@@ -11,6 +11,22 @@
 //   /roxx/altitude/fused     std_msgs/Float32        (height above local floor, m)
 //   /roxx/altitude/status    std_msgs/String         ("ok" | "holding" | "net_warning")
 //   /roxx/altitude/sigma     std_msgs/Float32
+//   /roxx/velocity/optflow   geometry_msgs/TwistStamped (body-frame ground velocity, m/s)
+//
+// WHY THE NODE ALSO PUBLISHES VELOCITY
+// ------------------------------------
+// The EKF fuses a horizontal velocity, and the only horizontal velocity this airframe can
+// measure without GPS is the one optical flow gives. Withholding it because "this is the
+// altitude node" leaves the EKF fusing VIO alone, which is precisely the sensor that
+// drifts in a featureless corridor.
+//
+// The conversion is v = h * omega, with h the *fused* height from the ToF (not a baro, not
+// a guess) and omega the de-spun flow rate in rad/s. That product needs no focal length
+// and no intrinsics -- the rad/s the flow bridge reports is already angular -- so it is
+// robust to the one parameter nobody re-calibrates. The variance follows from the two
+// terms that dominate: sigma_h (known exactly, it comes out of the same estimator) and
+// sigma_omega, which is what the flow-test suite in test/test_altitude_estimator.cpp
+// characterises.
 //
 // WHY FUSED AND NOT RAW
 // ---------------------
@@ -72,6 +88,9 @@ public:
     alt_pub_ = create_publisher<std_msgs::msg::Float32>("/roxx/altitude/fused", 10);
     sigma_pub_ = create_publisher<std_msgs::msg::Float32>("/roxx/altitude/sigma", 10);
     status_pub_ = create_publisher<std_msgs::msg::String>("/roxx/altitude/status", 10);
+    vel_pub_ = create_publisher<geometry_msgs::msg::TwistStamped>(
+      "/roxx/velocity/optflow", rclcpp::SensorDataQoS());
+    sigma_flow_rad_s_ = declare_parameter<double>("sigma_flow_rad_s", 0.04);
 
     timer_ = create_wall_timer(
       std::chrono::milliseconds(20), std::bind(&OptflowTofNode::tick, this));
@@ -133,6 +152,8 @@ private:
     st.data = out.net_warning ? "net_warning" : (out.holding ? "holding" : "ok");
     status_pub_->publish(st);
 
+    publish_velocity(out);
+
     if (out.net_warning) {
       RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 500,
         "NET WARNING: fused height %.2f m is above the %.2f m limit",
@@ -142,6 +163,42 @@ private:
     // sample next tick would double-count it.
     have_tof_ = false;
     have_flow_ = false;
+  }
+
+  /// v = h * omega, with the height the estimator just produced.
+  void publish_velocity(const AltitudeEstimate & out)
+  {
+    if (!out.flow_used) {
+      return;             // no usable flow this tick: publish nothing rather than zeros.
+                          // A zero velocity with a small covariance is a *claim*, and the
+                          // EKF would believe it, which is worse than silence.
+    }
+    const double h = out.height_m;
+    const double vx = h * flow_pending_.vx_rad_s;
+    const double vy = h * flow_pending_.vy_rad_s;
+
+    // Error model: dv = dh * omega + h * d_omega. Compute both, add in quadrature. The
+    // height term is the reason this is only valid close to the ground; at 2.20 m the
+    // range limit keeps sigma_h under ~2 cm, so the second term dominates.
+    const double s_omega = sigma_flow_rad_s_;
+    const double sigma_v = std::hypot(
+      out.sigma_m * std::hypot(flow_pending_.vx_rad_s, flow_pending_.vy_rad_s),
+      std::abs(h) * s_omega);
+
+    geometry_msgs::msg::TwistStamped msg;
+    msg.header.stamp = now();
+    msg.header.frame_id = "base_link";
+    msg.twist.linear.x = vx;
+    msg.twist.linear.y = vy;
+    msg.twist.linear.z = out.vertical_speed_m_s;
+    vel_pub_->publish(msg);
+
+    // Log-only: the EKF gets the raw twist and applies its own innovation gate. This is
+    // for the operator, who otherwise cannot tell "flow stopped agreeing with ToF" from
+    // "flow is fine but VIO has drifted".
+    RCLCPP_DEBUG(get_logger(),
+      "optflow velocity (%+.2f, %+.2f) m/s, sigma_v %.3f m/s at h %.2f m",
+      vx, vy, sigma_v, h);
   }
 
   std::string range_topic_, flow_topic_;
@@ -157,6 +214,8 @@ private:
   rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr alt_pub_;
   rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr sigma_pub_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr status_pub_;
+  rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr vel_pub_;
+  double sigma_flow_rad_s_{0.04};
   rclcpp::TimerBase::SharedPtr timer_;
 };
 

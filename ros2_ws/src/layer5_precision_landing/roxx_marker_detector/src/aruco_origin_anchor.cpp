@@ -85,11 +85,6 @@ public:
       std::bind(&ArucoOriginAnchor::on_set_origin, this,
                 std::placeholders::_1, std::placeholders::_2));
 
-    // map -> odom is republished as a *static* transform once anchored, because
-    // after anchoring it genuinely does not change: GTSAM optimises inside odom, and
-    // the anchor only fixes the rigid offset between odom and map once.
-    static_tf_ = std::make_unique<tf2_ros::StaticTransformBroadcaster>(*this);
-
     RCLCPP_INFO(get_logger(),
       "aruco_origin_anchor up: anchor gates range<=%.1f m conf>=%.2f speed<=%.2f m/s",
       max_anchor_range_m_, min_anchor_confidence_, max_anchor_speed_mps_);
@@ -182,14 +177,17 @@ private:
 
     origin_pub_->publish(out);
 
-    geometry_msgs::msg::TransformStamped tf;
-    tf.header = out.header;
-    tf.child_frame_id = "odom";
-    tf.transform.translation.x = out.pose.pose.position.x;
-    tf.transform.translation.y = out.pose.pose.position.y;
-    tf.transform.translation.z = out.pose.pose.position.z;
-    tf.transform.rotation = out.pose.pose.orientation;
-    static_tf_->sendTransform(tf);
+    // NOTE: no transform is broadcast here, deliberately.
+    //
+    // An earlier version of this file published `map -> odom` itself, and so did
+    // roxx_gtsam_align. Two publishers of the same (parent, child, stamp) pair is the
+    // exact failure both headers warn about: consumers take whichever message arrived
+    // last, the drone appears to jump between two self-consistent worlds, and no log
+    // explains it because both publishers are "right".
+    //
+    // The anchor's job is therefore to *observe* the origin and say so on
+    // /roxx/origin/anchor. roxx_gtsam_align is the single writer of map->odom and
+    // consumes that observation. tools/check_wiring.py enforces this.
 
     std_msgs::msg::Bool flag;
     flag.data = true;
@@ -240,7 +238,6 @@ private:
   rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr anchored_pub_;
   rclcpp::Publisher<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr origin_pub_;
   rclcpp::Service<roxx_interfaces::srv::SetOriginAnchor>::SharedPtr srv_;
-  std::unique_ptr<tf2_ros::StaticTransformBroadcaster> static_tf_;
 };
 
 }  // namespace roxx_marker

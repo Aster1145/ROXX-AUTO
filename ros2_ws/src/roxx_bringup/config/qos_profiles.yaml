@@ -67,7 +67,10 @@ profiles:
     # NEVER transient_local: a latched velocity setpoint would be re-delivered to
     # a reconnecting autopilot and could command motion from a stale message.
 
-topics:
+# This is a QoS profile library, not a node parameter file: it is consumed by the
+# launch files as a Python dict, never loaded into a node. The key says so.
+qos_profiles:
+  topics:
   # Explicit mapping so nothing relies on defaults. Mirrors docs/system_icd.md.
   /scan:                     sensor_best_effort
   /imu/data:                 sensor_best_effort

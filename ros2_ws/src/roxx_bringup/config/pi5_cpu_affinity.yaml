@@ -33,7 +33,7 @@ cpu_affinity:
   cartographer: [2]
   rtabmap: [3]
 
-  # core 3: planning and control
+  # core 3: planning and control (also rtabmap, above -- it is bursty, not steady)
   frontier_planner: [3]
   nbv_planner: [3]
   nav2_controller: [3]
@@ -47,7 +47,10 @@ realtime:
   # docs/thermal_bench_plan.md §"privileges".
   watchdog:
     policy: SCHED_FIFO
-    priority: 80
+    # 88, not 80: higher than anything that flies the drone, so when the system is
+    # overloaded the thread that gets scheduled is the one that can stop it. The
+    # launch file uses the same number (roxx_bringup/launch/full_mission.launch.py).
+    priority: 88
   landing_ctrl:
     policy: SCHED_FIFO
     priority: 50
@@ -59,3 +62,7 @@ thermal:
   warn_c: 75
   throttle_expected_c: 80
   action: "log_and_reduce_oakd_fps_to_15"
+  # Note: the OAK already runs at 15 fps (oakd_pipeline.yaml). If throttling is seen the
+  # first action is the depth stride (oakd_lite.yaml cloud_stride 4 -> 6), not the camera
+  # rate: dropping the camera rate costs detections, dropping the cloud resolution costs
+  # only costmap fidelity.

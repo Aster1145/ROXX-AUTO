@@ -67,10 +67,19 @@ bt_navigator:
       - nav2_transform_available_condition_bt_node
       - nav2_time_expired_condition_bt_node
       - nav2_distance_traveled_condition_bt_node
-      # ROXX-specific: refuses to plan while localisation trust is false. A stale
-      # map->odom is indistinguishable from a good one inside Nav2, so the gate has
-      # to be an explicit BT condition rather than a costmap setting.
-      - roxx_localisation_gate_bt_node
+      - nav2_cancel_control_bt_node
+      # NOTE: there is deliberately no custom "localisation gate" BT plugin in this
+      # repo. An earlier draft listed one; shipping a plugin name whose .so does not
+      # exist makes bt_navigator fail to load EVERY behaviour tree, and the symptom is
+      # "the drone never moves", which costs the whole mission.
+      #
+      # The gate is enforced in two places that need no custom node:
+      #   1. roxx_frontier_planner refuses to publish a frontier while
+      #      /roxx/localisation/trustworthy is false, so there is no goal to fly;
+      #   2. the EKF stops publishing odom->base_link confidence and Nav2's own
+      #      TransformAvailable condition drops the plan.
+      # If a real gate plugin is added later, it must be tested with `ros2 run
+      # nav2_bt_navigator` on a live graph before it is listed here.
 
 controller_server:
   ros__parameters:

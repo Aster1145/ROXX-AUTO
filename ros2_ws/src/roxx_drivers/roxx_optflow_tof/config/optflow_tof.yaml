@@ -36,6 +36,10 @@ roxx_optflow_tof:
     # bias (no absolute reference), but it catches the case where the ToF is
     # confidently wrong. See altitude_estimator.cpp.
     flow_weight: 0.10
+    # Flow-rate noise, rad/s, 1-sigma. Characterised in test_altitude_estimator.cpp:
+    # the PMW3901 reports ~0.04 rad/s of noise above 20 features on a 0.5 m textured
+    # floor, and degrades badly (0.15+) on the plain vinyl outside the arena.
+    sigma_flow_rad_s: 0.04
     min_flow_features: 20
 
     # Raise the flag at 1.60 m: at 0.3 m/s climb that is 2.8 s of margin before the

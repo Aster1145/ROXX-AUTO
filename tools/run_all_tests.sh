@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# Run every test in the repository that can run without a ROS install.
+#
+#   tools/run_all_tests.sh
+#
+# Exit code is the number of failing suites (0 = everything green).
+#
+# WHY THIS EXISTS
+# ---------------
+# The C++ in this repo is written to be buildable without ROS precisely so that this
+# script can exist: on the night before the mission nobody wants to discover a compile
+# error that needs a 4 GB colcon workspace to reproduce. Every ROS-free core is compiled
+# with a bare g++ here, and the Python suites run against the real roxx_core.
+#
+# Suites that need ROS (the nodes themselves) are syntax-checked only; see
+# tools/check_ros_sources.sh.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+CXX="${CXX:-g++}"
+CXXFLAGS="-std=c++17 -O2 -Wall -Wextra -Werror -Wno-unused-parameter"
+TMP="$(mktemp -d)"
+FAILED=0
+PASSED=0
+SKIPPED=0
+
+green() { printf '\033[32m%s\033[0m\n' "$*"; }
+red()   { printf '\033[31m%s\033[0m\n' "$*"; }
+dim()   { printf '\033[2m%s\033[0m\n' "$*"; }
+
+run_cpp() {
+  local name="$1" src="$2" inc="$3"
+  local bin="$TMP/$name"
+  if ! $CXX $CXXFLAGS -I"$inc" "$src" -o "$bin" 2>"$TMP/$name.err"; then
+    red "FAIL  $name (compile)"
+    sed 's/^/      /' "$TMP/$name.err" | head -15
+    FAILED=$((FAILED + 1)); return
+  fi
+  if "$bin" >"$TMP/$name.out" 2>&1; then
+    PASSED=$((PASSED + 1)); green "pass  $name"
+  else
+    red "FAIL  $name"
+    grep -E 'FAIL|FAILURE' "$TMP/$name.out" | head -10 | sed 's/^/      /'
+    FAILED=$((FAILED + 1))
+  fi
+}
+
+run_py() {
+  local name="$1" dir="$2" args="$3" path="$4"
+  if ( cd "$dir" && PYTHONPATH="$path" python3 -m pytest $args -q ) >"$TMP/$name.out" 2>&1; then
+    PASSED=$((PASSED + 1)); green "pass  $name  ($(grep -oE '[0-9]+ passed' "$TMP/$name.out" | head -1))"
+  else
+    red "FAIL  $name"
+    tail -12 "$TMP/$name.out" | sed 's/^/      /'
+    FAILED=$((FAILED + 1))
+  fi
+}
+
+echo "=== C++ cores (no ROS) ================================================"
+S=ros2_ws/src
+run_cpp anchor_estimator           "$S/layer1_state_estimation/roxx_gtsam_align/test/test_anchor_estimator.cpp" \
+                                   "$S/layer1_state_estimation/roxx_gtsam_align/include"
+run_cpp fuel_tsp_tour              "$S/layer4_exploration/roxx_frontier_planner/test/test_fuel_tsp_tour.cpp" \
+                                   "$S/layer4_exploration/roxx_frontier_planner/include"
+run_cpp observation_value          "$S/layer4_exploration/roxx_nbv_3d/test/test_observation_value.cpp" \
+                                   "$S/layer4_exploration/roxx_nbv_3d/include"
+run_cpp landing_profile            "$S/layer5_precision_landing/roxx_landing_ctrl/test/test_landing_profile.cpp" \
+                                   "$S/layer5_precision_landing/roxx_landing_ctrl/include"
+run_cpp marker_pose                "$S/layer5_precision_landing/roxx_marker_detector/test/test_marker_pose.cpp" \
+                                   "$S/layer5_precision_landing/roxx_marker_detector/include"
+run_cpp stereo_depth               "$S/roxx_drivers/roxx_oakd_bridge/test/test_stereo_depth.cpp" \
+                                   "$S/roxx_drivers/roxx_oakd_bridge/include"
+run_cpp scan_filter                "$S/roxx_drivers/roxx_rplidar_driver/test/test_scan_filter.cpp" \
+                                   "$S/roxx_drivers/roxx_rplidar_driver/src"
+run_cpp normalize_scan             "$S/roxx_drivers/roxx_rplidar_driver/test/test_normalize_scan.cpp" \
+                                   "$S/roxx_drivers/roxx_rplidar_driver/src"
+run_cpp altitude_estimator         "$S/roxx_drivers/roxx_optflow_tof/test/test_altitude_estimator.cpp" \
+                                   "$S/roxx_drivers/roxx_optflow_tof/src"
+run_cpp imu_prediction             "$S/layer1_state_estimation/roxx_vio/test/test_imu_prediction.cpp" \
+                                   "$S/layer1_state_estimation/roxx_vio/include"
+# These two #include their implementation .cpp, so the include path is src/, not include/.
+run_cpp health_gated_ekf           "$S/layer1_state_estimation/roxx_state_fusion/test/test_health_gated_ekf.cpp" \
+                                   "$S/layer1_state_estimation/roxx_state_fusion/src"
+run_cpp human_xy_localizer         "$S/layer3_survivor_detection/roxx_survivor_detector/src/human_xy_localizer_test.cpp" \
+                                   "$S/layer3_survivor_detection/roxx_survivor_detector/src"
+
+# The scan matcher's test needs the implementation translation unit as well.
+if ! $CXX $CXXFLAGS -I"$S/layer1_state_estimation/roxx_lidar_odom/include" \
+     "$S/layer1_state_estimation/roxx_lidar_odom/src/scan_matcher.cpp" \
+     "$S/layer1_state_estimation/roxx_lidar_odom/test/test_scan_matcher.cpp" \
+     -o "$TMP/scan_matcher_full" 2>"$TMP/smfull.err"; then
+  red "FAIL  scan_matcher (with implementation)"
+  head -10 "$TMP/smfull.err" | sed 's/^/      /'
+  FAILED=$((FAILED + 1))
+elif "$TMP/scan_matcher_full" >"$TMP/smfull.out" 2>&1; then
+  PASSED=$((PASSED + 1)); green "pass  scan_matcher (with implementation)"
+else
+  red "FAIL  scan_matcher (with implementation)"
+  FAILED=$((FAILED + 1))
+fi
+
+echo
+echo "=== Python suites ====================================================="
+run_py roxx_core       roxx_core                                                 "-q"    "$ROOT/roxx_core"
+run_py survivor_detect $S/layer3_survivor_detection/roxx_survivor_detector      "-q"    "$ROOT/roxx_core"
+run_py mission_manager $S/layer6_nav_planning/roxx_mission_manager              "test"  "."
+run_py bringup         $S/roxx_bringup                                           "test"  "$ROOT/roxx_core"
+
+echo
+echo "=== Rust (needs cargo; skipped when absent) ==========================="
+if command -v cargo >/dev/null 2>&1; then
+  if ( cd "$S/layer6_nav_planning/roxx_watchdog_rs" && cargo test --quiet ) >"$TMP/rust.out" 2>&1; then
+    PASSED=$((PASSED + 1)); green "pass  watchdog_rs"
+  else
+    red "FAIL  watchdog_rs"; tail -15 "$TMP/rust.out" | sed 's/^/      /'
+    FAILED=$((FAILED + 1))
+  fi
+else
+  dim "skip  watchdog_rs (cargo not installed)"
+  SKIPPED=$((SKIPPED + 1))
+fi
+
+echo
+echo "=== Offline mission prediction ========================================"
+# Wiring: node name vs parameter-file key, launch executables, config paths, topic
+# closure, and the single owner of map->odom. This is the check that caught a real
+# double-broadcast of map->odom and two config keys that silently loaded nothing.
+if python3 tools/check_wiring.py --quiet 2>"$TMP/wiring.err"; then
+  PASSED=$((PASSED + 1)); green "pass  wiring_checks"
+else
+  red "FAIL  wiring_checks"; python3 tools/check_wiring.py 2>/dev/null \
+    | grep FAIL | sed 's/^/      /' | head -15
+  FAILED=$((FAILED + 1))
+fi
+
+if ./tools/run_offline_mission.sh >"$TMP/mission.out" 2>&1; then
+  score=$(grep -oE 'TOTAL.*[0-9]+\.?[0-9]* */ *600' "$TMP/mission.out" | head -1 \
+          | sed 's/TOTAL *\.* *//')
+  PASSED=$((PASSED + 1)); green "pass  offline_mission  ($score)"
+else
+  red "FAIL  offline_mission"; tail -15 "$TMP/mission.out" | sed 's/^/      /'
+  FAILED=$((FAILED + 1))
+fi
+
+echo
+echo "======================================================================"
+echo "  passed: $PASSED   failed: $FAILED   skipped: $SKIPPED"
+rm -rf "$TMP"
+exit $FAILED

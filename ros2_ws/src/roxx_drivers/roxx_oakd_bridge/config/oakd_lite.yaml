@@ -7,7 +7,7 @@
 # A survivor must land in the correct 1 m cell, and 19 cm is already a fifth of a cell.
 # Past 5 m the detector may still *see* a person, but the tag it would place is a
 # coin flip, and a wrong tag is worth zero (and costs the confidence report).
-oakd_bridge:
+roxx_oakd_bridge:
   ros__parameters:
     rgb_topic: /oak/rgb/image_raw
     depth_topic: /oak/stereo/image_raw

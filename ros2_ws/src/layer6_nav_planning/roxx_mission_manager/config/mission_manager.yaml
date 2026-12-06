@@ -1,0 +1,24 @@
+# ROXX AirMouse — mission timing budget.
+#
+# These values are what the offline predictor in roxx_core.sim uses, so the predicted
+# phase-4D report and the real mission agree about how long things take. Changing one
+# without changing the other makes the prediction meaningless.
+roxx_mission_manager:
+  ros__parameters:
+    survey_altitude_m: 0.75
+    takeoff_timeout_s: 25.0
+
+    # Rule 8 / Brief 4 hard limit.
+    mission_max_s: 1800.0
+
+    # Stop exploring and go home. 1200 s leaves 600 s for a 92 s worst-case return,
+    # i.e. 6.5x margin. It also means the drone is on the ground with ~5 min to spare,
+    # which is what "autonomous exit" is actually judged on.
+    explore_budget_s: 1200.0
+
+    # Do not start a new frontier with less than this left.
+    min_explore_s: 90.0
+
+    align_settle_s: 4.0
+    align_timeout_s: 30.0
+    land_timeout_s: 40.0

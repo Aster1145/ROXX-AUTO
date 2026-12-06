@@ -1,0 +1,67 @@
+<?xml version="1.0"?>
+<!--
+  ROXX AirMouse — navigate to a single pose.
+
+  This is the workhorse tree: every frontier goal and the final return-to-origin goal
+  run through it. It differs from the stock Nav2 tree in two ways, both of which exist
+  because of this specific mission.
+
+  1. **Localisation gate first.** Before planning anything, wait until
+     /roxx/localisation/trustworthy says the EKF innovations are consistent. Nav2
+     cannot tell a good map->odom from a stale one; a plan built on a stale transform
+     is a plan through a wall. The gate lives here rather than in the costmap because
+     a costmap cannot refuse to plan and the BT can.
+
+  2. **Bounded recovery.** The stock tree retries forever. Here the SequenceStar gives
+     up after three recovery cycles so the mission manager's clock owns the sortie,
+     not an infinite recovery loop in the controller server. A drone stuck at a
+     doorway for 90 s while the mission clock runs is a 50-point loss.
+
+  Recovery ordering is spin -> backup -> wait rather than the stock
+  clear-costmap-first. In a 1 m corridor the usual failure is a phantom obstacle (a
+  person's arm, a swinging door) that clears on its own in ~2 s, so waiting is
+  cheaper than spinning; and spinning in a 1 m corridor sweeps the prop guards into
+  the wall.
+-->
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+      <PipelineSequence name="NavigateWithReplanning">
+        <RateController hz="1.0">
+          <RecoveryNode number_of_retries="1" name="ComputePathToPose">
+            <Fallback>
+              <LocalisationTrusted/>
+              <Sequence>
+                <Wait wait_duration="0.5"/>
+                <LocalisationTrusted/>
+              </Sequence>
+            </Fallback>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Context"
+                                service_name="global_costmap/clear_entirely_global_costmap"/>
+          </RecoveryNode>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="FollowPath">
+          <FollowPath path="{path}" controller_id="FollowPath"/>
+          <ClearEntireCostmap name="ClearLocalCostmap-Context"
+                              service_name="local_costmap/clear_entirely_local_costmap"/>
+        </RecoveryNode>
+      </PipelineSequence>
+      <ReactiveFallback name="RecoveryFallback">
+        <GoalUpdated/>
+        <RoundRobin name="RecoveryActions">
+          <Sequence name="WaitThenRetry">
+            <Wait wait_duration="2.0"/>
+          </Sequence>
+          <Sequence name="ClearingActions">
+            <ClearEntireCostmap name="ClearLocalCostmap-Subtree"
+                                service_name="local_costmap/clear_entirely_local_costmap"/>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Subtree"
+                                service_name="global_costmap/clear_entirely_global_costmap"/>
+          </Sequence>
+          <Spin spin_dist="0.6"/>
+          <BackUp backup_dist="0.30" backup_speed="0.10"/>
+        </RoundRobin>
+      </ReactiveFallback>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

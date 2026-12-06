@@ -1,0 +1,354 @@
+# =============================================================================
+# ROXX AirMouse — Nav2 parameters for a 1 m corridor maze at 0.75 m AGL.
+#
+# Every number below is tuned for one specific physical fact. Where a value looks
+# unusual, the reason is written next to it, because a Nav2 config inherited from a
+# ground robot (or from the default TurtleBot3 bringup) will silently fail in this
+# arena and the failure looks like "the planner is broken".
+#
+# The three inherited-default failures worth naming up front:
+#
+# 1. **Inflation radius = robot radius.**  A 0.33 m airframe in a 1.0 m corridor
+#    leaves 0.335 m per side. With a 0.40 m inflation the corridor is impassable and
+#    the planner reports no path out of the start cell. The correct model is a
+#    *cost* gradient, not a hard inflation, because a quadrotor at 0.75 m can pass
+#    closer to a wall than its prop guards suggest -- the guards are at 0.75 m too,
+#    but the walls are floor-to-ceiling panels with a 1 cm tolerance, not furniture.
+# 2. **Global costmap resolution = 0.05 m over 15 m.**  That is 60k cells per layer
+#    and Cartographer is already publishing at 2 Hz on the same Pi. 0.10 m over the
+#    arena is 22k cells and matches the 1 m scoring grid (10 cells per scored cell).
+# 3. **Default velocity = 0.26 m/s (TurtleBot3).**  The mission's speed bonus needs
+#    0.45 m/s. At 0.45 m/s with 0.5 s of controller latency the drone travels 22 cm
+#    per command, which is why the controller frequency below is 20 Hz and not 10.
+# =============================================================================
+
+amcl:
+  ros__parameters:
+    # No AMCL: this is a GPS-denied run with Cartographer + GTSAM providing
+    # map->odom. Loading AMCL at all would publish a competing map->odom transform
+    # and the two would fight, which presents as the drone teleporting between cells.
+    use_sim_time: false
+
+bt_navigator:
+  ros__parameters:
+    use_sim_time: false
+    global_frame: map
+    robot_base_frame: base_link
+    odom_topic: /roxx/odometry/filtered
+    bt_loop_duration: 10
+    default_server_timeout: 20
+    # Keep the tree readable in the GCS log; the judges may ask what it did.
+    enable_groot_monitoring: true
+    groot_zmq_publisher_port: 1666
+    groot_zmq_server_port: 1667
+    # The mission tree lives in behaviour_trees/ and is selected by the mission
+    # manager, not by Nav2's default. Listing it here means `ros2 run nav2_...`
+    # still works for bench testing.
+    default_nav_to_pose_bt_xml: "$(find-pkg-share roxx_nav2_config)/behavior_trees/navigate_to_pose.xml"
+    plugin_lib_names:
+      - nav2_compute_path_to_pose_action_bt_node
+      - nav2_compute_path_through_poses_action_bt_node
+      - nav2_follow_path_action_bt_node
+      - nav2_back_up_action_bt_node
+      - nav2_spin_action_bt_node
+      - nav2_wait_action_bt_node
+      - nav2_clear_costmap_service_bt_node
+      - nav2_is_stuck_condition_bt_node
+      - nav2_goal_reached_condition_bt_node
+      - nav2_goal_updated_condition_bt_node
+      - nav2_initial_pose_received_condition_bt_node
+      - nav2_reinitialize_global_localization_service_bt_node
+      - nav2_rate_controller_bt_node
+      - nav2_distance_controller_bt_node
+      - nav2_speed_controller_bt_node
+      - nav2_recovery_node_bt_node
+      - nav2_pipeline_sequence_bt_node
+      - nav2_round_robin_node_bt_node
+      - nav2_transform_available_condition_bt_node
+      - nav2_time_expired_condition_bt_node
+      - nav2_distance_traveled_condition_bt_node
+      # ROXX-specific: refuses to plan while localisation trust is false. A stale
+      # map->odom is indistinguishable from a good one inside Nav2, so the gate has
+      # to be an explicit BT condition rather than a costmap setting.
+      - roxx_localisation_gate_bt_node
+
+controller_server:
+  ros__parameters:
+    use_sim_time: false
+    controller_frequency: 20.0        # 0.45 m/s / 20 Hz = 2.2 cm per command
+    min_x_velocity_threshold: 0.05
+    min_y_velocity_threshold: 0.05
+    min_theta_velocity_threshold: 0.10
+    failure_tolerance: 0.3
+    progress_checker_plugin: progress_checker
+    goal_checker_plugins: ["goal_checker"]
+    controller_plugins: ["FollowPath"]
+
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      required_movement_radius: 0.35   # must move 35 cm ...
+      movement_time_allowance: 6.0     # ... within 6 s, else the run is stuck
+
+    goal_checker:
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.20          # a 1 m cell means 20 cm is "in the cell"
+      yaw_goal_tolerance: 0.35         # ~20 deg; more is a waste of flight time
+      stateful: true
+
+    FollowPath:
+      # MPPI instead of DWB. The reason is the 1 m corridor: DWB's trajectory
+      # sampling struggles to find a legal rollout that does not clip a wall when
+      # the free channel is 1 m wide and the cost inflation reaches 0.35 m. MPPI
+      # optimises a continuous control sequence and, with a short horizon, threads
+      # the corridor at speed.
+      plugin: "nav2_mppi_controller::MPPIController"
+      time_steps: 40
+      model_dt: 0.05                   # 40 * 0.05 = 2 s horizon
+      batch_size: 1200                 # Pi 5: 1200 rollouts at 20 Hz is ~35% of one core
+      vx_std: 0.20
+      vy_std: 0.10                     # small lateral freedom for corridor centring
+      wz_std: 0.30
+      vx_max: 0.45                     # tuned for the speed bonus; see docs
+      vx_min: -0.10                    # a small reverse is legal and unblocks jambs
+      vy_max: 0.15
+      wz_max: 0.90
+      iteration_count: 1
+      prune_distance: 1.7
+      transform_tolerance: 0.1
+      temperature: 0.3
+      gamma: 0.015
+      # "DiffDrive" (vx, wz) and not "Omni": at 0.75 m AGL the drone is holonomic,
+      # but commanding lateral velocity in a 1 m corridor drifts it into the wall
+      # because the controller has no way to see the prop-guard margin. Constraining
+      # the model to forward + yaw keeps MPPI's rollouts inside the channel, and the
+      # small vy_max above still allows the correction that centring needs.
+      motion_model: "DiffDrive"
+      visualize: false
+      TrajectoryVisualizer:
+        trajectory_step: 5
+        time_step: 3
+      AckermannConstraints:
+      critics: ["ConstraintCritic", "ObstaclesCritic", "GoalCritic",
+                "GoalAngleCritic", "PathAlignCritic", "PathFollowCritic",
+                "PathAngleCritic", "PreferForwardCritic"]
+      ConstraintCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 4.0
+      GoalCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        threshold_to_consider: 1.4
+      GoalAngleCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 3.0
+        threshold_to_consider: 0.5
+      ObstaclesCritic:
+        enabled: true
+        cost_power: 1
+        repulsion_weight: 1.5
+        critical_weight: 20.0          # a predicted collision dominates everything
+        consider_footprint: true
+        collision_cost: 10000.0
+        collision_margin_distance: 0.05
+        near_goal_distance: 0.5
+      PreferForwardCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+      PathAlignCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 14.0
+        max_path_occupancy_ratio: 0.05
+        trajectory_point_step: 4
+        threshold_to_consider: 0.5
+        offset_from_furthest: 20
+        use_path_orientations: false
+      PathFollowCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        offset_from_furthest: 5
+        threshold_to_consider: 1.4
+      PathAngleCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 2.0
+        offset_from_furthest: 4
+        threshold_to_consider: 0.5
+        max_angle_to_furthest: 1.0
+        mode: 0
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      update_frequency: 10.0
+      publish_frequency: 5.0
+      global_frame: odom                # local costmap in odom: no map jump on relocalise
+      robot_base_frame: base_link
+      use_sim_time: false
+      rolling_window: true
+      width: 4.0                        # 4 m window at 0.75 m AGL
+      height: 4.0
+      resolution: 0.05                  # fine here: only 6400 cells
+      footprint: "[ [0.17, 0.17], [0.17, -0.17], [-0.17, -0.17], [-0.17, 0.17] ]"
+      plugins: ["obstacle_layer", "inflation_layer"]
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: scan depth
+        scan:
+          topic: /roxx/lidar/scan_filtered
+          max_obstacle_height: 2.0
+          clearing: true
+          marking: true
+          data_type: "LaserScan"
+          raytrace_max_range: 6.0
+          raytrace_min_range: 0.0
+          obstacle_max_range: 5.0
+          obstacle_min_range: 0.15
+        depth:
+          # The depth cloud catches the low obstacles the LIDAR plane (0.80 m) flies
+          # over: a chair, a crate, a fallen panel. Those are exactly what the
+          # organisers put in the arena to make it non-planar.
+          topic: /roxx/oakd/points_filtered
+          max_obstacle_height: 2.0
+          clearing: true
+          marking: true
+          data_type: "PointCloud2"
+          raytrace_max_range: 4.0
+          raytrace_min_range: 0.0
+          obstacle_max_range: 4.0
+          obstacle_min_range: 0.20
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 4.0        # gentle gradient: corridor stays passable
+        inflation_radius: 0.35          # 0.17 m airframe + 0.18 m clearance
+      always_send_full_costmap: false
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      update_frequency: 2.0             # matches the grid extractor's 2 Hz
+      publish_frequency: 1.0
+      global_frame: map
+      robot_base_frame: base_link
+      use_sim_time: false
+      # 16 m x 16 m covers the 15 m arena plus a 0.5 m border, so a goal in the
+      # outermost corridor is never outside the costmap.
+      width: 16
+      height: 16
+      resolution: 0.10
+      origin_x: -8.0
+      origin_y: -8.0
+      track_unknown_space: true         # unknown must not be planned through
+      footprint: "[ [0.17, 0.17], [0.17, -0.17], [-0.17, -0.17], [-0.17, 0.17] ]"
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true
+        # Consumes the corridor-filtered map, NOT the raw Cartographer grid: the
+        # filter removes sub-20 cm LIDAR smear blobs that would otherwise brick up
+        # doorways (see corridor_map_filter.cpp).
+        map_topic: /roxx/map/planner
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: scan
+        scan:
+          topic: /roxx/lidar/scan_filtered
+          max_obstacle_height: 2.0
+          clearing: true
+          marking: true
+          data_type: "LaserScan"
+          raytrace_max_range: 8.0
+          raytrace_min_range: 0.0
+          obstacle_max_range: 5.5
+          obstacle_min_range: 0.15
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 3.0
+        inflation_radius: 0.35
+      always_send_full_costmap: true    # GCS displays this map; keep it current
+
+planner_server:
+  ros__parameters:
+    expected_planner_frequency: 2.0
+    use_sim_time: false
+    planner_plugins: ["GridBased"]
+    GridBased:
+      # NavFn (Dijkstra/A*) rather than Smac: the arena is 16x16 m at 0.1 m = 25k
+      # cells, so a full Dijkstra is <5 ms, and NavFn's cost handling is more
+      # predictable through a 1 m doorway than Smac's hybrid-A* with a non-holonomic
+      # model. The drone does not need a kinematically feasible path; it needs a
+      # *topological* one, which the controller then smooths.
+      plugin: "nav2_navfn_planner/NavfnPlanner"
+      tolerance: 0.25
+      use_astar: true
+      allow_unknown: false
+
+smoother_server:
+  ros__parameters:
+    smoother_plugins: ["simple_smoother"]
+    simple_smoother:
+      plugin: "nav2_smoother::SimpleSmoother"
+      tolerance: 1.0e-10
+      max_its: 1000
+      do_refinement: true
+
+behavior_server:
+  ros__parameters:
+    local_costmap_topic: local_costmap/costmap_raw
+    global_costmap_topic: global_costmap/costmap_raw
+    local_footprint_topic: local_costmap/published_footprint
+    global_footprint_topic: global_costmap/published_footprint
+    cycle_frequency: 10.0
+    behavior_plugins: ["spin", "backup", "drive_on_heading", "wait"]
+    spin:
+      plugin: "nav2_behaviors/Spin"
+    backup:
+      plugin: "nav2_behaviors/BackUp"
+    drive_on_heading:
+      plugin: "nav2_behaviors/DriveOnHeading"
+    wait:
+      plugin: "nav2_behaviors/Wait"
+    global_frame: odom
+    robot_base_frame: base_link
+    transform_tolerance: 0.1
+    simulate_ahead_time: 2.0
+    max_rotational_vel: 0.60
+    min_rotational_vel: 0.20
+    rotational_acc_lim: 1.2
+
+robot_state_publisher:
+  ros__parameters:
+    use_sim_time: false
+
+velocity_smoother:
+  ros__parameters:
+    smoothing_frequency: 20.0
+    scale_velocities: false
+    feedback: "OPEN_LOOP"
+    max_velocity: [0.45, 0.15, 0.90]
+    min_velocity: [-0.10, -0.15, -0.90]
+    # Acceleration limits are what make 0.45 m/s survivable in a 1 m corridor: a
+    # step change in vx at a doorway is a 22 cm lateral excursion before the
+    # controller can react.
+    max_accel: [0.6, 0.4, 1.2]
+    max_decel: [-0.8, -0.4, -1.2]
+    odom_topic: /roxx/odometry/filtered
+    odom_duration: 0.1
+    deadband_velocity: [0.02, 0.02, 0.05]
+
+waypoint_follower:
+  ros__parameters:
+    loop_rate: 20
+    stop_on_failure: false
+    waypoint_task_executor_plugin: "wait_at_waypoint"
+    wait_at_waypoint:
+      plugin: "nav2_waypoint_follower::WaitAtWaypoint"
+      enabled: true
+      waypoint_pause_duration: 500

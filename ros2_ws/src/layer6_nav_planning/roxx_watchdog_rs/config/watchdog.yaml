@@ -1,0 +1,42 @@
+# ROXX AirMouse — watchdog safety thresholds.
+#
+# These values are the bench-validated defaults from docs/endurance_30min_test_plan.md.
+# They are loaded by `ROXX_WATCHDOG_CONFIG=/path/to/this/file roxx_watchdog`.
+#
+# CHANGE DISCIPLINE: every number here is a flight-safety limit. Any change must be
+# followed by a re-run of `cargo test` and a tethered test with a partially discharged
+# pack before it flies. If you are reading this at 02:00 the night before the mission,
+# the correct action is to leave it alone.
+
+blackbox_path = /var/log/roxx/blackbox.jsonl
+
+# --- battery ---------------------------------------------------------------
+# 4S 8500 mAh, ~517 W cruise, ~24 min usable endurance.
+# RTH at 32 % leaves ~5 min of reserve including the alignment + descent sequence.
+battery_rth_pct = 32.0
+battery_land_pct = 22.0
+battery_cut_pct = 8.0
+
+# --- telemetry link --------------------------------------------------------
+# 900 MHz telemetry, 20 Hz nominal. A single dropped packet is 50 ms.
+link_warn_ms = 300
+link_lost_rth_s = 3.0
+link_lost_land_s = 8.0
+
+# --- geofence --------------------------------------------------------------
+# The planner's fence is 7.0 m half-extent inside a 7.5 m arena half-extent; this
+# grace period only absorbs the ~2 cm of overshoot a 50 Hz loop can allow.
+geofence_grace_s = 0.30
+
+# --- altitude / ceiling ----------------------------------------------------
+# 8 ft = 2.44 m clear to the net. 2.20 m is the anomaly trigger.
+altitude_anomaly_s = 1.5
+
+# --- mission clock ---------------------------------------------------------
+# 30 min hard limit; abort exploration 4 min early so the return leg is legal.
+mission_max_s = 1800.0
+mission_rth_margin_s = 240.0
+
+# --- localisation ----------------------------------------------------------
+# Advisory only: never escalates, because returning home on a bad pose is worse.
+position_sigma_warn_m = 0.50

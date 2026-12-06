@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!--
+  ROXX AirMouse — abort: land where we are.
+
+  Deliberately the shortest tree in the set. An abort path that is clever is an abort
+  path that can fail. It stops, waits, and descends; it does not re-plan, it does not
+  seek a "better" landing spot, and it never tries to fly home on the pose that just
+  failed.
+
+  This is the tree the watchdog escalation and the mission manager's ABORT phase both
+  select, and it is what demonstrates the Rule 8.31 emergency-stop / mission-abort
+  capability at the design review.
+-->
+<root main_tree_to_execute="AbortLandInPlace">
+  <BehaviorTree ID="AbortLandInPlace">
+    <Sequence name="StopAndLand">
+      <StopMotion/>
+      <Wait wait_duration="0.5"/>
+      <LandInPlace/>
+    </Sequence>
+  </BehaviorTree>
+</root>

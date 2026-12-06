@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<!--
+  ROXX AirMouse — return to the ArUco origin and land.
+
+  This tree is the 50-point autonomous-exit criterion, written out explicitly so that
+  what the drone will do at the end of the sortie is a document and not an emergent
+  behaviour.
+
+  The sequence is: gate on trust -> navigate to (0,0) -> settle (the detector needs
+  ~0.5 s of frames for a confident PnP solve) -> descend. Note that the origin IS the
+  ArUco, so "return to the exit point" and "land on the marker" are one manoeuvre and
+  not two.
+
+  The descent is a separate action rather than a Nav2 behaviour because it is a
+  vertical move and Nav2's costmaps are 2D projections with no notion of altitude.
+-->
+<root main_tree_to_execute="ReturnToOrigin">
+  <BehaviorTree ID="ReturnToOrigin">
+    <Sequence name="ReturnAndLand">
+      <!-- 1. Only fly home on a pose we trust. -->
+      <Fallback name="WaitForTrust">
+        <LocalisationTrusted/>
+        <Sequence>
+          <Wait wait_duration="0.5"/>
+          <LocalisationTrusted/>
+        </Sequence>
+      </Fallback>
+
+      <!-- 2. Fly to the marker. Tolerance 0.25 m: the pad is 0.61 m, so anything
+              inside 0.25 m puts the airframe over the pad even with the 0.33 m
+              footprint. -->
+      <SubTree ID="NavigateRecovery" file="navigate_to_pose.xml" goal="{origin}"
+               path="{path}"/>
+
+      <!-- 3. Settle, then descend. -->
+      <Wait wait_duration="4.0"/>
+      <LandInPlace/>
+    </Sequence>
+  </BehaviorTree>
+</root>

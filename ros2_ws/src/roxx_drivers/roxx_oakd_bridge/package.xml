@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>roxx_oakd_bridge</name>
+  <version>0.9.0</version>
+  <description>
+    Gates OAK-D Lite stereo depth for 1 m cell decisions: range cap from the Z^2
+    uncertainty law, per-pixel sigma budget, RGB alignment enforcement, and a filtered
+    point cloud for the low obstacles the LIDAR plane flies over.
+  </description>
+  <maintainer email="roxx@nidar.local">ROXX Team</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+
+  <test_depend>ament_lint_auto</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

@@ -1,0 +1,45 @@
+# ROXX AirMouse — downward ToF + optical flow.
+#
+# The ceiling is 2.44 m and it is covered with a net. Touching it ends the run. This is
+# the sensor that keeps the drone off it, and the reason barometric altitude is not
+# used for anything: at 0.3-0.9 m, 1 hPa is 8 cm and the arena pressure changes when the
+# door opens.
+roxx_optflow_tof:
+  ros__parameters:
+    range_topic: /roxx/tof/range
+    flow_topic: /roxx/flow/rad
+
+    # A weak return is a dropout waiting to happen; a low spot agreement means the
+    # cone is on a sloping or broken surface and the distance is the nearest thing in
+    # the cone, not the floor.
+    min_signal: 0.20
+    min_agreement: 0.45
+
+    # Below 10 cm the sensor saturates. Above 2.20 m the 25-degree cone is 40 cm wide
+    # and the arena's floor camber makes the reading ambiguous.
+    min_range_m: 0.10
+    max_range_m: 2.20
+
+    # A 22 cm jump in one sample is a box under the drone, not motion. Hold through it
+    # rather than diving 30 cm; accept it after the hold window if it persists (which
+    # it will if the box is real and the drone is still over it).
+    step_reject_m: 0.22
+    step_hold_s: 0.60
+
+    # 80 ms low-pass: catches a net approach at 0.3 m/s as 2.4 cm per update.
+    tau_s: 0.08
+
+    # Sports-hall camber, ~1:200. 3.75 cm at the arena edge.
+    camber_per_m: 0.005
+
+    # Optical flow is a deliberately weak second opinion: it cannot correct a ToF
+    # bias (no absolute reference), but it catches the case where the ToF is
+    # confidently wrong. See altitude_estimator.cpp.
+    flow_weight: 0.10
+    min_flow_features: 20
+
+    # Raise the flag at 1.60 m: at 0.3 m/s climb that is 2.8 s of margin before the
+    # 2.44 m ceiling.
+    net_warning_height_m: 1.60
+
+    initial_height_m: 0.0

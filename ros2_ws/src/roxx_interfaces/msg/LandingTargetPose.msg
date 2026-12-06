@@ -11,7 +11,20 @@ std_msgs/Header header
 # N+1 (inner, 4x4); a match on either is accepted, both is a strong match.
 uint16 marker_id
 
-# Pose of the marker centre in the "map" frame, metres / quaternion.
+# Pose of the marker centre in the frame named by header.frame_id, metres/quaternion.
+#
+# ALWAYS "odom", never "map" -- and that is a deliberate correction to an earlier
+# draft of this interface, which said "map".  Using "map" here is circular: the whole
+# job of this message is to *define* where map is (map origin == marker == 0,0,0), so
+# it cannot also be expressed in map.  Publishing it in odom makes the information
+# flow one-directional and checkable:
+#
+#   detector:  odom <- base_link <- camera,  PnP gives marker in odom
+#   gtsam_align: map_T_odom = inverse(marker_in_odom)   [exactly what we want]
+#   anyone downstream: marker in map is (0,0,0) by construction
+#
+# The landing controller does not use this field at all; it uses range_m/bearing_rad,
+# which are body-frame and therefore immune to a map->odom correction during descent.
 geometry_msgs/Pose pose
 
 # Distance and bearing from the drone to the marker centre, in the body frame.

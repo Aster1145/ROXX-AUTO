@@ -1,0 +1,30 @@
+# ROXX AirMouse — 2D scan matching.
+#
+# This node is a *quality signal* for the state fusion, not the primary odometry. The
+# numbers below are tuned so it is honest about what it can and cannot see.
+roxx_lidar_odom:
+  ros__parameters:
+    # 12 m window at 5 cm = 57 600 cells = 57 KB. Fits L2; correlation runs in ~4 ms.
+    map_extent_m: 12.0
+    map_resolution_m: 0.05
+
+    # RPLIDAR A1M8: 12 m max but the depth/stereo pipeline caps useful range at 5 m
+    # and the arena is 15 m across, so 8 m keeps most of the useful returns while
+    # dropping the ones that graze the far wall at a bad angle.
+    min_range_m: 0.20
+    max_range_m: 8.0
+
+    # 5.5 Hz x 360 beams is the whole scan. Downsample anyway so a firmware change
+    # cannot quadruple the CPU this node takes from Cartographer.
+    max_scan_points: 360
+
+    # Do not add a keyframe to the local map until the drone has moved this far, or
+    # the map smears into a 1-cell-thick blur that scores badly for everyone.
+    keyframe_translation_m: 0.10
+    keyframe_rotation_rad: 0.087   # 5 deg
+
+    # Search window: must cover 2 scan periods of motion at 0.45 m/s (= 16 cm) plus
+    # the prior's own error. 30 cm is ~2x that.
+    lin_search_m: 0.30
+    ang_search_rad: 0.10           # 5.7 deg, twice the max rotation per scan
+    observability_threshold: 0.35

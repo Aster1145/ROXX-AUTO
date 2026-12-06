@@ -1,0 +1,26 @@
+# ROXX AirMouse — map->odom anchor.
+#
+# This node is the ONLY publisher of map->odom. If another node starts publishing it,
+# the drone will appear to jump between two self-consistent worlds, and no log will
+# explain why. See include/roxx_gtsam_align/anchor_estimator.hpp.
+roxx_gtsam_align:
+  ros__parameters:
+    # Five good detections before the anchor may lock. One is not enough: a single PnP
+    # solve on a foreshortened marker can be 5 cm out, and that error would become the
+    # systematic offset of every survivor tag for the whole mission.
+    min_observations: 5
+
+    # Outlier gate while converging. While locked the gate is 2x these, because after
+    # locking we *want* to see genuine drift.
+    reject_m: 0.25
+    reject_rad: 0.10
+
+    # 1/50 per observation at 1 Hz = a 50 s time constant. Slow enough that a tag
+    # published ten seconds ago cannot contradict one published now.
+    lock_gain: 0.02
+
+    # Total correction budget after locking. Past this, stop believing the marker:
+    # 35 cm of apparent drift is a detector failure or a knocked camera, not the world
+    # moving, and following it would smear every tag.
+    max_lock_correction_m: 0.35
+    max_lock_correction_rad: 0.15

@@ -1,0 +1,29 @@
+# ROXX AirMouse — frontier extraction.
+#
+# Frontiers are computed on the SCORED 1 m grid, not on the 5 cm costmap. On the
+# costmap, one doorway fragments into a dozen 5 cm edges, the tour gets 60 identical
+# targets, and the drone dithers at the threshold. On the 1 m grid a whole sortie
+# yields 4-9 waypoints.
+roxx_frontier_planner:
+  ros__parameters:
+    cell_size_m: 1.0
+    grid_cells: 15
+    grid_origin_m: -0.5        # cell (0,0) centred at (0,0), matching roxx_core.Grid
+
+    # A cell counts as a frontier if it is free and touches at least one unknown cell.
+    min_frontier_size: 1
+
+    # Never issue a goal on a pose we do not trust: it is a goal at a wall.
+    require_localisation_trust: true
+
+    # 1 Hz. Faster makes the tour reshuffle between replans; slower and the drone
+    # finishes a corridor before noticing the room it opened into.
+    replan_period_s: 1.0
+
+    # Reactive selection range. Beyond this the drone commits to the nearest endpoint
+    # of the FUEL tour instead of chasing a room two corridors away.
+    max_range_m: 6.0
+
+    # Do not re-issue the cell the drone is over: Nav2 reports instant success and the
+    # tour never advances.
+    arrival_radius_m: 0.45

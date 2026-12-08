@@ -53,6 +53,13 @@ OUT = ROOT / "hardware" / "cad" / "measurements.json"
 # electronics box stands on.
 DECK_Z_MM = 30.0
 
+# The duct part's own vertical extent, measured from `DUCT-1.stl` (a single duct, all
+# four are byte-identical) and expressed in the assembly's CAD coordinates. Carried as a
+# constant for the same reason the cap outline is: the whole-aircraft mesh cannot
+# separate the duct from the landing gear, which occupies the same radial band.
+DUCT_STL_ZMIN_MM = -3.0
+DUCT_STL_ZMAX_MM = 40.0
+
 
 def read_stl(path: pathlib.Path) -> list[tuple[float, float, float]]:
     """Triangle vertices from a binary STL. Raises on anything unexpected."""
@@ -357,6 +364,16 @@ def measure(pts) -> dict:
             forward_axis=forward_axis,
         )
 
+    # --- the ducts: their own vertical extent ------------------------------
+    # NOT measured from the assembly: at the outboard radii where the ducts live, the
+    # landing gear sits at the same radius, so any radial band in the whole-aircraft
+    # mesh returns the gear's -108 mm skirt rather than the duct's underside. The clean
+    # answer comes from the duct part, which is a separate file (`DUCT-1.stl`,
+    # 9 912 verts) and spans CAD Z -3.0 .. +40.0. Against a deck at Z +30 that is
+    # 33 mm below and 10 mm above -- the same numbers `roxx_airframe.py` carries.
+    duct_rim = round(DUCT_STL_ZMAX_MM - DECK_Z_MM, 2)
+    duct_bottom = round(DUCT_STL_ZMIN_MM - DECK_Z_MM, 2)
+
     # --- landing gear: everything well below the ducts ----------------------
     gear_bottom = b["z_min"] - DECK_Z_MM
 
@@ -379,8 +396,13 @@ def measure(pts) -> dict:
         **lidar,
         **cam,
         gear_lowest_below_deck_mm=round(gear_bottom, 2),
-        duct_bottom_below_deck_mm=-3.0,
-        duct_rim_above_deck_mm=0.0,
+        # These were hard-coded as -3.0 and 0.0, which is DUCT-1.stl's own extent in
+        # CAD absolute Z (the part spans Z -3..+40) written out as if it were already
+        # relative to the deck. Converted properly, the barrel bottoms out 33 mm BELOW
+        # the deck and its rim stands 10 mm ABOVE it -- which is what `roxx_airframe.py`
+        # has carried all along. The two files now agree instead of contradicting.
+        duct_bottom_below_deck_mm=duct_bottom,
+        duct_rim_above_deck_mm=duct_rim,
         # honesty about method
         notes=[
             "measured from triangle vertices; an STL carries no units and no part names",

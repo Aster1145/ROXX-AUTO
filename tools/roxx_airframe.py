@@ -138,7 +138,9 @@ class Airframe:
     # DUCT-1.stl spans CAD Z -3..+40; the deck the box bolts to is CAD Z +30. So the
     # rims stand 10 mm PROUD of the deck, not level with it.
     duct_rim_above_deck_mm: float = 10.0
-    duct_bottom_below_deck_mm: float = 33.0
+    # Signed the same way as every other height in this file and in measurements.json:
+    # relative to the deck, positive up. So the underside of the duct is NEGATIVE.
+    duct_bottom_below_deck_mm: float = -33.0
 
     # --- derived: drive train ----------------------------------------------
     @property

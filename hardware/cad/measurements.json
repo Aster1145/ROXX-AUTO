@@ -28,8 +28,8 @@
   "oakd_top_mm": 53.8,
   "forward_axis": "+Y",
   "gear_lowest_below_deck_mm": -108.0,
-  "duct_bottom_below_deck_mm": -3.0,
-  "duct_rim_above_deck_mm": 0.0,
+  "duct_bottom_below_deck_mm": -33.0,
+  "duct_rim_above_deck_mm": 10.0,
   "notes": [
     "measured from triangle vertices; an STL carries no units and no part names",
     "units assumed millimetres, guarded by an absolute-size sanity check",

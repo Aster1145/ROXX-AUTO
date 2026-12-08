@@ -82,6 +82,8 @@ in a way that produced no error message.
 ```
 ├── README.md
 ├── docs/
+│   ├── build_manual/             ← ★ the master build manual (LaTeX): parts, frames,
+│   │                                build order, software, and what is NOT proven
 │   ├── trl2_architecture.md      ← the four decisions, and what is deliberately not built
 │   ├── system_icd.md             ← GENERATED from the source (topics, types, frames)
 │   ├── validation_plans.md       ← what is proven, by what, and what is not

@@ -371,6 +371,33 @@ def test_the_oakd_mount_has_no_tilt():
     assert d == 0.0, f"CameraPose.from_drone defaults to {d} rad of down-tilt"
 
 
+def test_the_cad_file_and_the_airframe_model_agree_on_the_ducts():
+    """These two carried different duct heights, in different datums, for a revision.
+
+    `measurements.json` said the duct rim was 0.0 above the deck and its underside -3.0;
+    `roxx_airframe.py` said 10.0 and -33.0. Both were "from the CAD", and the 0.0/-3.0
+    pair was DUCT-1.stl's own absolute Z range (Z -3..+40) written down as if it were
+    already deck-relative. Measured off the duct part properly, the rim is +10 and the
+    underside -33, so the airframe model was right and the data file was wrong.
+    """
+    cad = ROOT / "hardware" / "cad" / "measurements.json"
+    if not cad.exists():
+        pytest.skip("hardware/cad/measurements.json not recorded")
+    import json
+    m = json.loads(cad.read_text())
+    assert m["duct_rim_above_deck_mm"] == pytest.approx(
+        AIRFRAME.duct_rim_above_deck_mm, abs=0.5), (
+        f"CAD says the duct rim is {m['duct_rim_above_deck_mm']} mm above the deck, "
+        f"the model says {AIRFRAME.duct_rim_above_deck_mm}")
+    assert m["duct_bottom_below_deck_mm"] == pytest.approx(
+        AIRFRAME.duct_bottom_below_deck_mm, abs=0.5), (
+        f"CAD says the duct underside is {m['duct_bottom_below_deck_mm']} mm above the "
+        f"deck, the model says {AIRFRAME.duct_bottom_below_deck_mm}")
+    # and the rim has to be a RIM, i.e. above the deck, if the scan-plane check is to
+    # mean anything: a 0.0 rim would have made the occlusion test vacuous.
+    assert m["duct_rim_above_deck_mm"] > 0.0
+
+
 def test_every_config_that_mirrors_the_mount_actually_does():
     """Three config files claimed to mirror `global_frames.yaml` and two did not.
 

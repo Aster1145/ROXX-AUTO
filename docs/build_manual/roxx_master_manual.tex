@@ -1,0 +1,1275 @@
+% ===========================================================================
+%  ROXX AirMouse -- Master Build Manual
+%
+%  Compile:   pdflatex roxx_master_manual.tex   (twice, for the ToC)
+%  Note:      this source has not been compiled in the environment that wrote
+%             it (no TeX toolchain, no network to fetch one). It was checked
+%             statically instead: environment nesting, brace balance, table
+%             column counts, defined colours, and every quoted number against
+%             the file it comes from. If your TeX build reports an error, the
+%             error is real -- fix it here rather than switching to a different
+%             document class.
+%  or:        latexmk -pdf roxx_master_manual.tex
+%  or:        tectonic roxx_master_manual.tex
+%
+%  Needs only a standard TeX Live / MiKTeX install. Nothing is loaded from the
+%  network, and no external images are referenced -- every diagram in this
+%  document is drawn in TikZ or set as a table, so the source is self-contained.
+%
+%  Every number in this document is quoted from a file in this repository.
+%  Section 11 lists the files, so a reader can check any figure.
+% ===========================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=22mm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,fit,backgrounds}
+\usepackage{listings}
+\usepackage{caption}\usepackage{subcaption}
+\usepackage{hyperref}
+
+\definecolor{roxxblue}{HTML}{1B4F72}
+\definecolor{roxxgrey}{HTML}{5D6D7E}
+\definecolor{roxxwarn}{HTML}{B9770E}
+\definecolor{codebg}{HTML}{F4F6F7}
+\definecolor{okgreen}{HTML}{1E8449}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=roxxblue,
+  urlcolor=roxxblue,
+  citecolor=roxxblue,
+  pdftitle={ROXX AirMouse: Master Build Manual},
+  pdfauthor={ROXX Team},
+}
+
+% --- code listings ---------------------------------------------------------
+\lstdefinestyle{roxx}{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  frame=single,
+  rulecolor=\color{roxxgrey!40},
+  framesep=4pt,
+  xleftmargin=6pt,
+  xrightmargin=4pt,
+  aboveskip=8pt,
+  belowskip=8pt,
+  showstringspaces=false,
+  commentstyle=\color{roxxgrey}\itshape,
+  keywordstyle=\color{roxxblue}\bfseries,
+}
+\lstset{style=roxx}
+
+% --- headings --------------------------------------------------------------
+\titleformat{\section}{\Large\bfseries\color{roxxblue}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{roxxblue!85!black}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{roxxgrey!60!black}}{\thesubsubsection}{0.5em}{}
+
+% --- page style ------------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{roxxgrey}ROXX AirMouse --- Master Build Manual}
+\fancyhead[R]{\footnotesize\color{roxxgrey}\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+% --- a box for the things that will bite you -------------------------------
+\newcommand{\warningbox}[2]{%
+  \begin{center}
+  \begin{tikzpicture}
+    \node[draw=roxxwarn,fill=roxxwarn!7,rounded corners=2pt,
+          text width=0.94\textwidth,inner sep=7pt,align=left]
+      {\textbf{\color{roxxwarn}#1}\\[3pt]#2};
+  \end{tikzpicture}
+  \end{center}}
+\newcommand{\notebox}[2]{%
+  \begin{center}
+  \begin{tikzpicture}
+    \node[draw=roxxblue,fill=roxxblue!5,rounded corners=2pt,
+          text width=0.94\textwidth,inner sep=7pt,align=left]
+      {\textbf{\color{roxxblue}#1}\\[3pt]#2};
+  \end{tikzpicture}
+  \end{center}}
+
+% Shorthand for a number that is checked by a test elsewhere in the repo.
+\newcommand{\checked}[1]{\textbf{#1}}
+\newcommand{\unit}[1]{\,\mathrm{#1}}% math-mode only
+
+\begin{document}
+
+% ===========================================================================
+\begin{titlepage}
+\centering
+\vspace*{18mm}
+
+{\color{roxxblue}\rule{\textwidth}{1.6pt}}\\[6mm]
+{\Huge\bfseries\color{roxxblue} ROXX AirMouse}\\[4mm]
+{\LARGE Master Build Manual}\\[3mm]
+{\large A 300\,mm ducted quadcopter and its autonomous search stack}\\[2mm]
+{\large for the NIDAR 2026--27 \emph{AirMouse} problem statement}\\[6mm]
+{\color{roxxblue}\rule{\textwidth}{1.6pt}}
+
+\vspace{16mm}
+
+\begin{tabular}{@{}ll@{}}
+\textbf{Aircraft}      & ROXX \texttt{roxx\_x4} \\[2pt]
+\textbf{Class}         & 6S ducted quadcopter, 300 $\times$ 300\,mm \\[2pt]
+\textbf{All-up mass}   & \checked{1429\,g} (build hull 1400--1600\,g) \\[2pt]
+\textbf{Endurance}     & 17--29\,min depending on draw \\[2pt]
+\textbf{Mission}       & GPS-denied indoor search, mapping and survivor tagging \\[2pt]
+\textbf{Score target}  & \checked{600 / 600} on the offline model \\
+\end{tabular}
+
+\vfill
+
+\begin{minipage}{0.86\textwidth}
+\small\color{roxxgrey}
+\textbf{Who this is for.} Someone who has the parts in front of them and has not
+built this aircraft before. Sections~\ref{sec:what} to \ref{sec:bringup} are the
+build; Sections~\ref{sec:software} and \ref{sec:geometry} explain why the numbers
+are what they are.
+
+\medskip
+\textbf{Read this first.} This aircraft has not flown. The mission score of
+600\,/\,600 is a \emph{model} computed by \texttt{roxx\_core}, not a flight
+result, and Section~\ref{sec:status} states precisely what is proven and what is
+not. A build manual that hides that is how people build the wrong thing
+confidently.
+\end{minipage}
+
+\vspace{12mm}
+{\small\color{roxxgrey} Repository: \texttt{Aster1145/ROXX-AUTO} \quad$\cdot$\quad
+Document generated from the repository at commit \texttt{e3d8f54}}
+\end{titlepage}
+
+% ===========================================================================
+\tableofcontents
+
+\newpage
+% ===========================================================================
+\section{What the aircraft is, and what it has to do}
+\label{sec:what}
+
+The aircraft is a 300\,mm-wide four-rotor drone in which each propeller turns
+inside its \emph{own} circular duct. It carries a lidar, a stereo camera, a
+downward landing camera, a time-of-flight height sensor and a companion computer,
+and it flies a building with no GPS, no lighting guarantee and corridors one
+metre wide.
+
+The mission, in the competition's terms: enter through a designated point,
+explore autonomously, find up to six survivors, mark each survivor's cell on a
+1\,m\,$\times$\,1\,m reference grid, display that grid live, and leave through the
+same point it entered --- in under 1800\,s, ideally under 900\,s.
+
+\subsection{The score, and where the points are}
+
+Total 600. This matters to the design because it tells you where a mistake costs
+the most.
+
+\begin{center}
+\begin{tabular}{@{}lrll@{}}
+\toprule
+\textbf{Criterion} & \textbf{Pts} & \textbf{What it needs} & \textbf{All-or-nothing?} \\
+\midrule
+Survivor + correct grid cell & 40 each (240) & detection, and the cell is right & no \\
+1\,m grid mapping            & 220 & a grid that matches the true floor plan & no \\
+GCS shows grid and tags      & 50  & the judge can see it & \textbf{yes} \\
+Autonomous exit              & 50  & it leaves on its own & \textbf{yes} \\
+Fast completion $\le$ 900\,s & 25  & arrive early & no \\
+Safe completion              & 15  & it does not crash & \textbf{yes} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Penalties: launching incorrectly $-10$, leaving the arena $-20$ per event,
+manual intervention $-50$, crash $-50$.
+
+\notebox{Why the geometry is worth this much care.}
+40 points per survivor is decided by \emph{which cell} the survivor is in. A
+camera mounted 15$^\circ$ off from where the software believes it is moves the
+computed position of a survivor on the floor by about 0.67\,m at 2.5\,m of ground
+range --- more than half a cell. The camera mount is therefore not a detail; it is
+240 of the 600 points. Section~\ref{sec:geometry} returns to this.
+
+% ===========================================================================
+\section{Before you buy anything: the parts list}
+\label{sec:bom}
+
+\subsection{The bill of materials}
+
+All masses are per unit; the quantity multiplies them. \texttt{tools/check\_bom.py}
+parses this table and fails the build if the total leaves the 1400--1600\,g hull,
+so the numbers here are the numbers the software believes.
+
+{\small
+\begin{longtable}{@{}p{2.15cm}p{5.0cm}cp{1.15cm}r p{4.3cm}@{}}
+\toprule
+\textbf{Category} & \textbf{Part} & \textbf{Qty} & \textbf{Mass} & \textbf{INR} & \textbf{Why this part} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Category} & \textbf{Part} & \textbf{Qty} & \textbf{Mass} & \textbf{INR} & \textbf{Why this part} \\
+\midrule
+\endhead
+frame & 5\,in ducted frame, 300\,mm duct, carbon arms & 1 & 350\,g & 6200 &
+  Mass is frame \emph{plus} duct. The duct is why the half-extent is 0.150\,m. \\
+propulsion & T-Motor Velox 2207 V3 1750\,KV & 4 & 37.3\,g & 3400 &
+  6S on 5\,in. 2207 is the heaviest Velox variant; 2306 would save 14\,g but give
+  less torque. \\
+propulsion & Prop 5\,$\times$\,4.6\,$\times$\,3 & 4 & 5\,g & 420 &
+  Replace all four after any contact. 127\,mm tip-to-tip is what makes the duct
+  width marginal. \\
+propulsion & ESC 55\,A 4-in-1, BLHeli\_32 & 1 & 14\,g & 4200 &
+  BLHeli\_32 so current telemetry reaches the watchdog's endurance model. \\
+flight controller & ZeroDrag Strix H7 (STM32H743, dual ICM42688P, DPS310) & 1 & 8.8\,g & 6500 &
+  ArduCopter with EKF3. \\
+power & Li-ion 6S1P 5000\,mAh tabless & 1 & 450\,g & 8400 &
+  21.6\,V nominal, 25.2\,V full, 108\,Wh. The single dominant item and the one
+  that sets mission time. \\
+power & PDB + 12\,V / 5\,V dual BEC & 1 & 20\,g & 1100 &
+  The Q6A needs 12\,V at $\ge$24\,W. A 5\,V-only rail does not power it. \\
+companion & Radxa Dragon Q6A (QCS6490, 12\,TOPS NPU) & 1 & 50\,g & 14500 &
+  Vendor lists 49.9\,g; weigh it, the centre-of-gravity budget depends on it. \\
+companion & Q6A heatsink + fan & 1 & 15\,g & 900 &
+  QCS6490 is rated to 24\,W full load; a bare board throttles under a 2.44\,m
+  ceiling. \\
+companion & NVMe SSD 128\,GB & 1 & 5\,g & 1400 &
+  Not microSD: blackbox write rate and the frame ring both want NVMe. \\
+companion & IMX708 camera + 200\,mm CSI cable & 1 & 6\,g & 2600 &
+  Downward landing camera. \\
+perception & OAK-D Lite & 1 & 61\,g & 14500 &
+  Stereo + aligned depth + RGB + on-board VPU. 61\,g includes the housing. \\
+perception & RPLIDAR C1 & 1 & 110\,g & 9500 &
+  10\,Hz, 0.72$^\circ$, 460800\,baud. 60\,g lighter than the A1M8 it replaces but
+  \emph{not} a drop-in --- see Section~\ref{sec:lidar}. \\
+perception & VL53L1X ToF breakout & 1 & 2\,g & 450 &
+  Downward height. Saves the mission when stereo depth is empty. \\
+perception & PMW3901 optical flow & 1 & 1\,g & 1200 &
+  Downward ground velocity. \\
+io & MAVLink 900\,MHz telemetry radio + antenna & 1 & 24\,g & 3800 &
+  The FC and the companion both need a UART. \\
+structure & Lidar mast + sensor brackets & 1 & 25\,g & 900 &
+  The C1 is 41.3\,mm tall and must clear the duct airflow. \\
+structure & Landing skids & 1 & 20\,g & 600 &
+  A ducted frame otherwise rests on the duct, and the duct is the landing gear. \\
+structure & Battery strap + hook-and-loop & 1 & 8\,g & 300 & \\
+wiring & XT60, 6S harness, zip ties, heatshrink & 1 & 60\,g & 1200 &
+  The 60\,g nobody budgets for. \\
+fasteners & M3 hardware, standoffs, Loctite & 1 & 30\,g & 400 & \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{All-up mass (flying)}} & \textbf{1429\,g} & \textbf{93930} & \\
+\midrule
+ground & ArUco printed sheet + 0.61\,m pad board & 1 & 180\,g & 400 &
+  Ground equipment: on the floor, never flown. \emph{Excluded} from all-up mass. \\
+\bottomrule
+\end{longtable}
+}
+
+The total cost including ground equipment is \checked{INR 94\,330}.
+
+\warningbox{The one line item that changed the mission plan.}
+The 6S1P 5000\,mAh pack is 108\,Wh. At 80\,\% usable that is 86.4\,Wh, and at a
+180--300\,W draw that is \textbf{17--29 minutes}. The competition cap is 1800\,s
+(30\,min). \textbf{This aircraft cannot fly the 30-minute cap.} The plan is built
+around the \textbf{900\,s fast-completion target} instead, and the safe-completion
+requirement is met by returning early rather than by carrying a bigger pack ---
+every gram of pack is a gram of hover power. If 30 minutes ever becomes a hard
+requirement, the pack has to grow and the whole mass budget re-opens.
+
+\subsection{Where the mass actually goes}
+
+\begin{center}
+\begin{tikzpicture}[x=1.05cm,y=0.52cm]
+  \fill[roxxblue!30] (0,0)     rectangle (4.70,0.62);  \node[right,font=\scriptsize] at (4.70,0.31) {power \textbf{470\,g} (32.9\,\%)};
+  \fill[roxxblue!36] (0,-1)    rectangle (3.50,0.62);  \node[right,font=\scriptsize] at (3.50,-0.69) {frame \textbf{350\,g} (24.5\,\%)};
+  \fill[roxxblue!42] (0,-2)    rectangle (1.83,0.62);  \node[right,font=\scriptsize] at (1.83,-1.69) {propulsion 183\,g};
+  \fill[roxxblue!48] (0,-3)    rectangle (1.74,0.62);  \node[right,font=\scriptsize] at (1.74,-2.69) {perception 174\,g};
+  \fill[roxxblue!54] (0,-4)    rectangle (0.76,0.62);  \node[right,font=\scriptsize] at (0.76,-3.69) {companion 76\,g};
+  \fill[roxxblue!60] (0,-5)    rectangle (0.60,0.62);  \node[right,font=\scriptsize] at (0.60,-4.69) {wiring 60\,g};
+  \fill[roxxblue!66] (0,-6)    rectangle (0.53,0.62);  \node[right,font=\scriptsize] at (0.53,-5.69) {structure 53\,g};
+  \fill[roxxblue!72] (0,-7)    rectangle (0.30,0.62);  \node[right,font=\scriptsize] at (0.30,-6.69) {fasteners 30\,g};
+  \fill[roxxblue!78] (0,-8)    rectangle (0.24,0.62);  \node[right,font=\scriptsize] at (0.24,-7.69) {io 24\,g};
+  \fill[roxxblue!84] (0,-9)    rectangle (0.09,0.62);  \node[right,font=\scriptsize] at (0.09,-8.69) {flight ctrl 9\,g};
+  \draw[roxxgrey] (0,0.72) -- (0,-9.6);
+\end{tikzpicture}
+\end{center}
+
+Power is a third of the aircraft and the frame another quarter. Two-thirds of the
+mass is the battery and the structure that carries it, which is the honest
+starting point for any weight-reduction conversation.
+
+% ===========================================================================
+\section{How to think about this airframe}
+\label{sec:airframe}
+
+\subsection{Four numbers that cannot be chosen independently}
+
+Everything about the physical aircraft follows from four stated dimensions. If one
+of them changes, every consumer in the software changes with it --- which is why
+they live in exactly one file, \texttt{tools/roxx\_airframe.py}.
+
+\begin{center}
+\begin{tabular}{@{}llrl@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} & \textbf{Value} & \textbf{Stated by} \\
+\midrule
+$L$ & motor-to-motor, diagonal & 234\,mm & operator \\
+$D$ & propeller diameter     & 127\,mm (5\,in) & operator \\
+$B$ & duct bore, per propeller & 131\,mm & operator \\
+$E$ & overall envelope, ducting included & 300\,mm & operator / rule \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{The derivation, step by step}
+
+\textbf{1. Motors sit on a square.} Four motors on a square of diagonal $L$ have a
+side of $L/\sqrt{2}$, so each motor is offset from the centre by half of that:
+\[
+  \text{adjacent centres} = \frac{L}{\sqrt{2}} = \frac{234}{\sqrt{2}} = 165.5\unit{mm},
+  \qquad
+  \text{offset per axis} = \frac{165.5}{2} = 82.7\unit{mm}.
+\]
+
+\textbf{2. Each duct is a circle around a motor.} A duct of bore $B$ centred on a
+motor reaches $82.7 + 65.5 = 148.2$\,mm from the centre. Four of them therefore
+need an envelope of
+\[
+  E_{\text{ducts}} = 2 \times 148.2 = 296.5\unit{mm}.
+\]
+\[
+  \text{duct wall at the outermost point} = \frac{E - E_{\text{ducts}}}{2}
+  = \frac{300 - 296.5}{2} = 1.8\unit{mm}.
+\]
+
+\textbf{3. The per-propeller tip gap.} This is the distance from a prop tip to the
+inside of \emph{its own} duct, all the way round:
+\[
+  \text{gap} = \frac{B - D}{2} = \frac{131 - 127}{2} = 2.0\unit{mm}
+  \quad (= 1.6\,\%\ \text{of } D).
+\]
+
+\textbf{4. Neighbours.} Two adjacent propellers are 165.5\,mm apart with 127\,mm
+discs, so their tips clear by 38.5\,mm. The two \emph{duct bores} are 34.5\,mm
+apart, so the four ducts stay separate instead of merging into one shroud.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.0125]
+  % 300 mm envelope
+  \draw[roxxgrey,dashed,thick] (0,0) rectangle (300,300);
+  \node[above,font=\scriptsize,text=roxxgrey] at (150,302) {300\,mm envelope};
+  % four duct circles at motor centres
+  \foreach \cx/\cy in {82.73/82.73, 217.27/82.73, 82.73/217.27, 217.27/217.27}
+  {
+    \fill[roxxblue!8] (\cx,\cy) circle (65.5);
+    \draw[roxxblue,thick] (\cx,\cy) circle (65.5);
+    \fill[roxxblue!35] (\cx,\cy) circle (63.5);
+    \draw[roxxgrey!70] (\cx,\cy) circle (63.5);
+    \fill[black] (\cx,\cy) circle (3.5);
+    \draw[black] (\cx,\cy) circle (63.5);
+  }
+  % centre
+  \draw[red,thick] (150,150) circle (2);
+  % motor diagonal
+  \draw[{Stealth}-{Stealth},thick,red] (82.73,82.73) -- (217.27,217.27);
+  \node[below right,font=\scriptsize,text=red] at (150,150) {$L=234$\,mm};
+  % dimensions
+  \draw[{Stealth}-{Stealth},font=\scriptsize] (82.73,82.73) -- (217.27,82.73)
+     node[midway,above,font=\scriptsize] {165.5};
+  \node[font=\scriptsize,text=roxxgrey] at (150,20) {bore $B=131$, prop $D=127$, tip gap 2.0};
+\end{tikzpicture}
+\captionof{figure}{Plan view, to scale, in millimetres. The four circles are the duct
+bores; the dark inner disc is the swept propeller. The dashed square is the 300\,mm
+envelope, leaving a 1.8\,mm wall at the outermost point.}
+\end{center}
+
+\subsection{The warning you will see, and why it is only a warning}
+
+For a ducted propeller, \textbf{a tighter tip gap is better}. The duct is acting as
+a shroud; that is where the efficiency comes from. A gap so wide the duct no longer
+touches the flow means the duct has stopped shrouding and is just blocking air.
+
+This build's 2.0\,mm gap is 1.6\,\% of diameter. The public curve that every
+ducted-microdrone design cites puts that at roughly \textbf{8\,\% thrust loss} ---
+about 1.3 minutes of a 17-minute flight. It is a performance cost, not a fault: the
+aircraft flies.
+
+The airframe model separates \texttt{problems} from \texttt{warnings} deliberately.
+A \emph{problem} is a contradiction that stops the build (props that foul their
+duct, ducts that do not fit the envelope). A \emph{warning} is a margin. The reason
+is practical: a list that is never empty is a list nobody reads.
+
+\notebox{If the 8\,\% turns out to matter on the bench.}
+The lever is the bore, not the prop. A 129\,mm bore (1.0\,mm gap, 0.8\,\%) roughly
+halves the loss and still fits the wall budget: 129\,mm bores need a 294.5\,mm
+envelope, leaving 2.8\,mm of wall.
+
+\subsection{What the software consumes from this}
+
+\begin{center}
+\begin{tabular}{@{}llp{8.6cm}@{}}
+\toprule
+\textbf{Consumer} & \textbf{Value} & \textbf{Why} \\
+\midrule
+Nav2 footprint half-extent & 0.150\,m & outermost surface is the duct \\
+Nav2 \texttt{inflation\_radius} & 0.30\,m & half-extent + 0.15\,m clearance \\
+Landing pad test & 0.150\,m & 0.155\,m of allowed offset onto a 0.61\,m pad \\
+Lidar self-filter radius & 0.30\,m & + wash margin, or Nav2 fights the drone's own duct \\
+URDF rotor frames & 82.7\,mm per axis & \emph{a motor is here}, the duct wall is not \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ===========================================================================
+\section{The frame structure and the transform tree}
+\label{sec:frames}
+
+This section is the one a beginner most often skips, and the one that decides
+whether the aircraft knows where it is. Read it twice.
+
+\subsection{Axes, and the datum everything is measured from}
+
+The aircraft's body frame is \texttt{base\_link}: \textbf{+X forward, +Y left,
++Z up}, metres, right-handed (the usual REP-103 convention). Everywhere in this
+document, a height in millimetres is measured \textbf{above the deck} --- the plate
+the ducts and the electronics box bolt to.
+
+\warningbox{The datum trap.}
+In the CAD files, the deck is at $Z = +30$\,mm, because CAD $Z=0$ is the floor.
+A number quoted "from the CAD" that has not had 30\,mm subtracted is a frame tree
+30\,mm out. That is not hypothetical: this repository shipped a motor-offset and a
+duct height in exactly that mistake. The generation script converts once, at the
+edge, and nothing downstream ever sees a CAD $Z$.
+
+\subsection{The tree}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=6mm and 13mm,
+  box/.style={draw=roxxblue,fill=roxxblue!7,rounded corners=2pt,
+              font=\scriptsize\ttfamily,inner sep=3.5pt,minimum height=6.5mm},
+  sens/.style={draw=roxxgrey,fill=white,rounded corners=2pt,
+              font=\scriptsize\ttfamily,inner sep=3.5pt,minimum height=6.5mm},
+  dyn/.style={draw=okgreen,fill=okgreen!8,rounded corners=2pt,
+              font=\scriptsize\ttfamily,inner sep=3.5pt,minimum height=6.5mm},
+  gnd/.style={draw=roxxwarn,fill=roxxwarn!10,rounded corners=2pt,
+              font=\scriptsize,inner sep=3.5pt,minimum height=6.5mm},
+  ar/.style={-{Stealth},semithick,roxxgrey},
+  lab/.style={font=\tiny\color{roxxgrey},align=center}
+]
+  \node[gnd] (map) {\texttt{map} \\ \tiny ArUco at the exit, z=0};
+  \node[dyn,below=of map] (odom) {\texttt{odom} \\ \tiny VIO boot point};
+  \node[dyn,below=of odom] (base) {\texttt{base\_link} \\ \tiny drone CoM};
+  \node[sens,below left=9mm and 22mm of base] (oakd) {\texttt{oakd\_link}};
+  \node[box,below=of oakd] (opt) {\texttt{oakd\_link\_optical}};
+  \node[sens,below=9mm of base] (lidar) {\texttt{rplidar\_link}};
+  \node[sens,below right=9mm and 22mm of base] (down) {\texttt{down\_cam\_link}};
+
+  \draw[ar] (map) -- node[lab,right=1mm] {GTSAM \\ \tiny rigid, once} (odom);
+  \draw[ar] (odom) -- node[lab,right=1mm] {EKF} (base);
+  \draw[ar] (base) -- node[lab,left=1mm,pos=0.55] {+0.0739\,$x$\\+0.0396\,$z$} (oakd);
+  \draw[ar] (oakd) -- node[lab,right=1mm] {rpy $(-90,0,-90)$} (opt);
+  \draw[ar] (base) -- node[lab,left=1mm] {$z=0.0594$} (lidar);
+  \draw[ar] (base) -- node[lab,right=1mm,pos=0.55] {$z=-0.045$} (down);
+\end{tikzpicture}
+\end{center}
+
+Two of these arrows are \emph{live} transforms with exactly one owner each, and two
+are static, generated from a single YAML file. That distinction is the whole design.
+
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Transform} & \textbf{Kind} & \textbf{Owner} & \textbf{Why} \\
+\midrule
+\texttt{map} $\to$ \texttt{odom} & live & \texttt{roxx\_gtsam\_align} & anchored once at the ArUco, then frozen \\
+\texttt{odom} $\to$ \texttt{base\_link} & live & EKF (\texttt{roxx\_state\_fusion}) & VIO has \texttt{publish\_tf: false} \\
+all the rest & static & \texttt{global\_frames.yaml} & generated into the URDF \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\warningbox{Two publishers of \texttt{map}$\to$\texttt{odom} is worse than a crash.}
+Both streams are individually smooth and self-consistent. The consumer takes
+whichever message arrived last, so the drone appears to teleport between two
+worlds, and no error is ever raised anywhere. This actually happened here: an ArUco
+anchor node broadcast \texttt{map}$\to$\texttt{odom} as a static transform while
+GTSAM broadcast it as a live one. The gate now fails on a second publisher.
+
+\subsection{The static transforms, and the three numbers that were wrong}
+
+\begin{center}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Frame} & \textbf{Translation (m)} & \textbf{rpy (deg)} & \textbf{What it is} \\
+\midrule
+\texttt{oakd\_link}    & $+0.0739,\,0,\;+0.0396$ & $0,0,0$      & OAK-D optical face, flat \\
+\texttt{oakd\_link\_optical} & $0,0,0$          & $-90,0,-90$  & REP-103 optical convention \\
+\texttt{rplidar\_link} & $0,\,0,\;+0.0594$       & $0,0,0$      & C1 scan plane \\
+\texttt{down\_cam\_link} & $+0.020,\,0,\;-0.045$ & $0,-90,0$    & downward landing camera \\
+\texttt{tof\_link}     & $-0.020,\,0,\;-0.045$   & $0,-90,0$    & VL53L1X \\
+\texttt{imu\_link}     & $0,0,0$                  & $0,0,0$      & flight-controller IMU \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The rotor frames are also generated, at $\pm 82.7$\,mm per axis. Before this was
+derived, they sat at the airframe half-extent --- i.e.\ at the duct wall, which is
+not where a motor is.
+
+\subsection{The vertical layout, to scale}
+
+This is the drawing to check a physical build against with a rule. All heights are
+millimetres above the deck.
+
+\begin{center}
+\begin{tikzpicture}[x=0.016cm,y=0.155cm]
+  % deck line
+  \draw[thick] (0,0) -- (330,0);
+  \node[left,font=\scriptsize] at (0,0) {deck};
+
+  % ground
+  \draw[roxxgrey,dashed] (0,-108) -- (330,-108);
+  \node[left,font=\scriptsize,text=roxxgrey] at (0,-108) {floor};
+
+  % ducts
+  \foreach \x in {40,140}
+  {
+    \draw[roxxblue,thick] (\x,-33) rectangle (\x+55,10);
+    \fill[roxxblue!6] (\x,-33) rectangle (\x+55,10);
+  }
+  \node[above,font=\scriptsize] at (67.5,12) {duct: $-33$ to $+10$};
+
+  % electronics box + cap
+  \fill[roxxgrey!18] (250,0) rectangle (300,34);
+  \draw[thick] (250,0) rectangle (300,34);
+  \node[font=\scriptsize,align=center] at (275,17) {box};
+  \fill[roxxgrey!35] (252,34) rectangle (298,36.4);
+  \draw[thick] (252,34) rectangle (298,36.4);
+
+  % C1 tower
+  \fill[roxxblue!22] (259,36.4) rectangle (291,77.7);
+  \draw[thick] (259,36.4) rectangle (291,77.7);
+  \node[font=\tiny,rotate=90] at (275,57) {RPLIDAR C1};
+
+  % camera
+  \fill[okgreen!22] (200,25.4) rectangle (212,53.8);
+  \draw[thick] (200,25.4) rectangle (212,53.8);
+  \node[font=\tiny,rotate=90] at (206,39.5) {OAK-D};
+
+  % key heights as markers
+  \draw[red,very thick] (250,59.4) -- (310,59.4);
+  \node[right,font=\scriptsize,text=red] at (310,59.4) {scan plane 59.4};
+  \draw[okgreen,thick] (190,53.8) -- (213,53.8);
+  \node[left,font=\scriptsize,okgreen] at (190,53.8) {cam top 53.8};
+  \draw[roxxwarn,thick] (196,53.4) -- (213,53.4);
+  \node[left,font=\scriptsize,roxxwarn] at (196,51.5) {bracket 53.4};
+  \draw[roxxgrey,thick] (250,36.35) -- (310,36.35);
+  \node[right,font=\scriptsize,text=roxxgrey] at (310,36.35) {mount 36.35};
+
+  % margin callout
+  \draw[{Stealth}-{Stealth},font=\tiny] (313,53.8) -- (313,59.4);
+  \node[right,font=\tiny,okgreen,align=left] at (315,56.6) {5.6\,mm};
+\end{tikzpicture}
+\captionof{figure}{Section through the centreline looking along $+Y$ (i.e.\ from the
+right side of the aircraft). Not to scale across the page, exact in the vertical
+axis. The scan plane must clear everything forward of the mast or the lidar carries a
+blind wedge that rotates with the aircraft --- which reads as a rotating map.}
+\end{center}
+
+Three of these numbers were wrong in an earlier revision, each in a way that
+produced no error message:
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item \textbf{The lidar frame was at 55\,mm}, 1.6\,mm \emph{inside} the electronics
+  box, because it was a guess inherited from a different companion computer.
+\item \textbf{The lidar was 51\,mm off the centreline}, because the tallest structure
+  in the airframe file was read as its mount. It is the \emph{camera bracket}. The
+  lidar stands on a cap plate on the centreline.
+\item \textbf{The camera carried a 15$^\circ$ down-tilt} from a previous airframe.
+  The real mount is flat, and Section~\ref{sec:geometry} shows what that costs.
+\end{enumerate}
+
+% ===========================================================================
+\section{The parts, one at a time}
+\label{sec:parts}
+
+\subsection{RPLIDAR C1: the sensor the map is built on}
+\label{sec:lidar}
+
+The C1 is a 10\,Hz, 0.72$^\circ$, 0.05--12\,m two-dimensional lidar. It is the only
+sensor that sees a wall regardless of lighting, texture or what a person is
+wearing, which is why the scored grid \emph{and} the scan matcher are both built
+on it.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Property} & \textbf{Value} & \textbf{Consequence in this build} \\
+\midrule
+Rate           & 10\,Hz (8--12) & 0.10\,s per revolution, not 0.18 \\
+Angular step   & 0.72$^\circ$  & 500 beams, not 360 \\
+Min range      & 0.05\,m       & was 0.15\,m on the A1M8 it replaces \\
+Mass           & 110\,g        & 60\,g lighter than the A1M8 \\
+Serial         & 460800 baud   & was 115200 \\
+Height         & 41.3\,mm      & geometry check: the CAD tower measures 41.30 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\warningbox{The C1 is not a drop-in for an A1M8.}
+The C1 uses the high-speed scan protocol and does not accept the A1's motor-PWM
+command. Sending the old command is silently ignored at best. The driver's
+\texttt{scan\_rate\_hz} is now a sensor property, not a motor instruction.
+
+\paragraph{Why the scan plane is 59.4\,mm above the deck.} This was measured, not
+estimated. The C1's tower in the assembly CAD spans 41.30\,mm --- matching its
+datasheet --- and inside that tower an aperture \emph{lip} steps out to the widest
+radius at 89.2--89.6\,mm in CAD coordinates. That lip is the window the beam leaves
+through, so the beam is 23.05\,mm above the sensor's own base, and the base sits on
+a cap at 36.35\,mm above the deck.
+
+There are three tempting ways to find that band, and all three give the wrong
+answer:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item \emph{the band with the most surface} --- that is the mounting flange, 21\,mm
+  lower, with ten times the surface of the window;
+\item \emph{the band with the largest cross-section} --- the skirt is square (55.6
+  across flats) while the window is round (54.4 across), so the skirt wins;
+\item \emph{whichever band has the single largest radius} --- a 350-point tab on the
+  housing wins.
+\end{itemize}
+The working test is: take the median radius of each 0.25\,mm band, and accept a band
+only if it clears the band below it by at least 1.5\,mm \emph{and} carries at least
+800 points.
+
+\paragraph{Why the clearance matters.} 59.4\,mm clears the two things forward of the
+mast --- the camera body at 53.8\,mm and the camera bracket at 53.4\,mm --- by
+5.6\,mm and 6.0\,mm. That is thin. Shaving it is how you get a forward blind wedge
+that rotates with the aircraft, which the mapper sees as the world rotating.
+
+\subsection{OAK-D Lite: the camera the survivor positions depend on}
+\label{sec:oakd}
+
+The OAK-D Lite provides stereo depth, aligned RGB-D and an on-board VPU. It is
+mounted \textbf{flat, with no tilt}, with its 91\,$\times$\,28\,mm optical face
+pointing along $+\mathrm{X}$ (the aircraft's forward direction), its face
+73.9\,mm forward of the airframe centre and its body centre 39.6\,mm above the deck.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Quantity} & \textbf{Measured in CAD} & \textbf{Datasheet} \\
+\midrule
+Width   & 91.18\,mm & 91\,mm \\
+Depth   & 17.95\,mm & 17.5\,mm \\
+Height  & 28.40\,mm & 28\,mm \\
+Optical face & 73.9\,mm forward, flat & --- \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The agreement on all three dimensions is what lets the measuring script be
+confident it has found a camera and not a bracket --- see Section~\ref{sec:geometry}.
+
+\subsection{The other four sensors}
+
+\begin{center}
+\begin{tabular}{@{}p{3.2cm}p{4.3cm}p{6.4cm}@{}}
+\toprule
+\textbf{Sensor} & \textbf{Purpose} & \textbf{Notes} \\
+\midrule
+IMX708 (CSI) & downward landing camera & 0.020\,m forward, 0.045\,m below the deck, pitched $-90^\circ$ \\
+VL53L1X ToF & downward height & offset the other way so the two do not occlude \\
+PMW3901 & ground velocity & feeds the altitude/flow estimator \\
+Strix H7 IMU & attitude, the EKF origin & \texttt{imu\_link} is at the body origin \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Power: the two numbers to remember}
+
+12\,V at $\ge$24\,W for the companion computer --- a 5\,V-only rail cannot do this,
+and an undervolted companion does not fail loudly, it drops frames and then browns
+out mid-mission. And 108\,Wh of pack, which is 17--29 minutes (Section~\ref{sec:bom}).
+
+% ===========================================================================
+\section{The build, step by step}
+\label{sec:build}
+
+This is the order that avoids having to take something apart. Torque with a driver,
+not fingers; loctite on anything that sees vibration.
+
+\begin{enumerate}[leftmargin=*,itemsep=5pt]
+
+\item \textbf{Frame and ducts.} Assemble the carbon arms to the base plate and fit
+  the four ducts last --- they are the widest part and are easier to handle before
+  the electronics go in. Check that the four bores do \emph{not} touch: there should
+  be 34.5\,mm between adjacent bores.
+
+\item \textbf{Motors.} Fit the four motors at 82.7\,mm offset per axis, i.e.\
+  165.5\,mm centre-to-centre along a side, 234\,mm diagonally. Confirm with a rule
+  on the diagonals before tightening: this is the number every frame in the software
+  is placed from.
+
+\item \textbf{Landing skids.} Fit them now. A ducted frame rests on its duct without
+  skids, and the duct is the landing gear.
+
+\item \textbf{Power distribution and the 12\,V rail.} Wire the PDB and both BEC
+  outputs. \textbf{Verify 12\,V at the companion connector under load} before the
+  computer is ever plugged in.
+
+\item \textbf{Electronics box, receiver and cap.} The box stands on the deck; the
+  cap plate goes on top, on the centreline. The cap's top face is 36.4\,mm above the
+  deck and carries four bolt holes on a 42\,mm pattern --- that pattern is the lidar
+  mount.
+
+\item \textbf{Lidar mast.} Bolt the C1 to the cap pattern. It stands
+  \emph{centrally}, upright. Verify the scan plane with a tape: \textbf{59.4\,mm
+  above the deck}, and confirm nothing forward of the mast reaches within a few
+  millimetres of it.
+
+\item \textbf{Camera bracket and OAK-D.} The bracket goes on the front of the box.
+  Bolt the OAK-D flat, no shims, no tilt, optical face forward. Its top must stay
+  below the scan plane; the CAD has it at 53.8\,mm against a 59.4\,mm beam.
+
+\item \textbf{Downward camera and ToF.} Under the deck, offset from each other so
+  they do not occlude. Nothing may hang below the ToF aperture.
+
+\item \textbf{Props.} Correct rotation per motor, nyloc nuts snug, no nicks. Check
+  the tip gap by hand: the prop must spin free inside its duct with a visible but
+  small gap all round (nominal 2.0\,mm).
+
+\item \textbf{Balance.} Measure all-up mass. It must land inside 1400--1600\,g.
+  \texttt{tools/check\_bom.py} predicts 1429\,g; a real aircraft over 1600\,g is a
+  different aircraft as far as endurance is concerned.
+
+\end{enumerate}
+
+\warningbox{The four checks that are worth doing twice.}
+(1) 234\,mm motor diagonal --- every frame in the software is placed from it.
+(2) 59.4\,mm scan plane, with nothing forward of the mast near it --- otherwise the
+map rotates. (3) OAK-D flat and at 73.9\,mm --- otherwise survivor cells are wrong.
+(4) All-up mass inside the hull --- otherwise the endurance arithmetic is fiction.
+
+% ===========================================================================
+\section{Getting the software running}
+\label{sec:bringup}
+
+\subsection{What you need}
+
+Ubuntu 24.04 with \textbf{ROS 2 Jazzy}, Python 3.11+, a C++17 compiler, and
+\texttt{colcon}. The Rust watchdog needs a Rust toolchain; without one the gate
+\emph{skips} it and says so loudly, because a skipped safety test is not a passed
+safety test.
+
+\subsection{The three commands that prove the checkout is good}
+
+These need no ROS, no hardware and no drone. If they pass, the mathematics closes
+and the repository is self-consistent.
+
+\begin{lstlisting}[language=bash]
+pip install -e ./roxx_core
+./tools/run_offline_mission.sh     # predicts 600.0 / 600 on the CI fixture
+./tools/run_all_tests.sh           # the full gate; exit code = number of failures
+\end{lstlisting}
+
+The expected gate output is \checked{28 passed, 0 failed, 1 skipped} (the skip is
+the Rust watchdog when cargo is absent), and the offline mission predicts
+\checked{600.0/600} with 6 of 6 survivors tagged and no false tags.
+
+\subsection{The full stack}
+
+\begin{lstlisting}[language=bash]
+colcon build --base-paths ros2_ws/src
+source ros2_ws/install/setup.bash
+ros2 launch roxx_bringup sensors_only.launch.py     # hardware, sensors only
+ros2 launch roxx_bringup mapping_teleop.launch.py   # mapping + manual flight
+ros2 launch roxx_bringup full_mission.launch.py     # the scored run
+ros2 launch simulation sim_full_stack.launch.py     # the same, in Gazebo
+\end{lstlisting}
+
+\texttt{full\_mission.launch.py} starts things in a deliberate order: the watchdog
+first, sensors before estimators, Nav2 only after the map has content, and the
+mission manager last. The GCS starts \emph{unconditionally}, because its 50 points
+are all-or-nothing and "we forgot to start it" is not recoverable.
+
+\subsection{The mission state machine}
+
+\begin{center}
+\begin{tikzpicture}[node distance=8mm and 10mm,
+  st/.style={draw=roxxblue,fill=roxxblue!7,rounded corners=2pt,font=\scriptsize,
+             inner sep=4pt,minimum width=17mm,minimum height=7mm},
+  ar/.style={-{Stealth},semithick,roxxgrey}]
+  \node[st] (pf) {PREFLIGHT};
+  \node[st,right=of pf] (to) {TAKEOFF};
+  \node[st,right=of to] (ex) {EXPLORE};
+  \node[st,right=of ex] (re) {RETURN};
+  \node[st,below=of re] (al) {ALIGN};
+  \node[st,left=of al] (la) {LAND};
+  \node[st,left=of la] (do) {DONE};
+  \draw[ar] (pf) -- (to);
+  \draw[ar] (to) -- (ex);
+  \draw[ar] (ex) -- (re);
+  \draw[ar] (re) -- (al);
+  \draw[ar] (al) -- (la);
+  \draw[ar] (la) -- (do);
+\end{tikzpicture}
+\end{center}
+
+\texttt{PREFLIGHT} waits for the anchor: nothing may be commanded until \texttt{map}
+is defined by the ArUco, because every later goal is expressed in that frame.
+\texttt{RETURN} is a goal at the marker, which \emph{is} the origin --- so there is
+no separate "exit" phase, because there is no separate exit point. \texttt{ABORT}
+lands in place and is reachable from any phase.
+
+\subsection{Safety: the watchdog, and why it is a separate process}
+
+The watchdog runs at 50\,Hz in its own process, on its own CPU core, at a priority
+higher than anything that flies the drone, and it links \emph{no} ROS. The reason is
+that every other component in this stack can stop, and the watchdog is the one that
+must not --- including when the ROS graph itself is wedged.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Condition} & \textbf{Threshold} & \textbf{Action} \\
+\midrule
+telemetry warning      & 300\,ms        & flag \\
+telemetry lost         & 3.0\,s         & return home \\
+telemetry still lost   & 8.0\,s         & land in place \\
+battery return         & 32\,\%         & return home \\
+battery land           & 22\,\%         & land in place \\
+battery cut            & 8\,\%          & cut \\
+geofence grace         & 0.30\,s        & escalate \\
+position sigma warning & 0.50\,m        & flag \\
+mission clock          & 1800\,s        & RTH with 240\,s margin \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+When the bridge that republishes these decisions dies, consumers see
+\emph{silence} --- which the mission manager and the GCS both treat as
+\emph{unknown}, never as \emph{continue}. A latched "everything is fine" outliving
+its source is the exact failure this design exists to prevent.
+
+% ===========================================================================
+\section{The software stack}
+\label{sec:software}
+
+\subsection{Shape}
+
+Nine ROS packages across six layers, plus a pure-Python mission kernel that has no
+ROS dependency at all so that the mathematics can be tested without a simulator.
+
+\begin{center}
+\small
+\begin{tabular}{@{}llp{7.2cm}@{}}
+\toprule
+\textbf{Layer} & \textbf{Packages} & \textbf{Responsibility} \\
+\midrule
+L1 & \texttt{roxx\_vio}, \texttt{roxx\_lidar\_odom}, \texttt{roxx\_state\_fusion}, \texttt{roxx\_gtsam\_align} &
+  localisation; one owner per live transform \\
+L2 & \texttt{roxx\_cartographer} (config), \texttt{roxx\_rtabmap} &
+  occupancy grid, loop closure \\
+L3 & \texttt{roxx\_survivor\_detector} &
+  detect, project to floor, assign the grid cell \\
+L4 & \texttt{roxx\_frontier\_planner}, \texttt{roxx\_nbv\_3d} &
+  where to go next; TSP tour; information gain \\
+L5 & \texttt{roxx\_marker\_detector}, \texttt{roxx\_landing\_ctrl} &
+  ArUco anchor and the scalar descent \\
+L6 & \texttt{roxx\_nav2\_config}, \texttt{roxx\_mission\_manager}, \texttt{roxx\_watchdog\_rs} &
+  planning, mission clock, safety \\
+--- & \texttt{roxx\_drivers}, \texttt{roxx\_bringup}, \texttt{roxx\_interfaces} &
+  sensor drivers, launch graph, GCS, message definitions \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Roughly 4\,500 lines of Python in the kernel, 4\,400 in the ROS nodes, 10\,700 of
+C++ and 1\,700 of Rust.
+
+\subsection{The grid, and why cell labels matter}
+
+The scored grid is 15\,$\times$\,15 cells of 1\,m. Columns are letters
+\texttt{A..O} along $x$; rows are two-digit numbers \texttt{01..15} along $y$. Cell
+$(0,0)$ is \texttt{A01}. That string is what the GCS shows and what a rescue team
+reads off the map, so it is a data structure in the kernel, not a formatting
+choice.
+
+The map origin is the ArUco marker at the exit. Putting the marker at the origin
+means return-to-origin and autonomous exit are the same manoeuvre --- one fewer
+distinct thing to get wrong at the end of a long mission.
+
+\subsection{Survivor projection: the part the geometry feeds}
+
+A survivor is seen at some pixel with some depth. To say which cell it is in, the
+camera's pixel has to become a point on the floor. That needs the camera's pose in
+the body frame, which comes from the transform tree --- and only from the transform
+tree. There is deliberately no hand-rolled camera-mount arithmetic in any node.
+
+The pipeline: bottom-centre pixel of the bounding box (where a survivor's feet meet
+the floor, which is what the organisers measure grid references against) $\to$ depth
+$\to$ 6-DoF camera pose $\to$ ray to the floor plane.
+
+\warningbox{The bug this design exists to prevent.}
+The detector once rendered a detection using one camera model and inverted it with
+another, because the two carried different default mount offsets. The observation
+landed 0.25\,m away at 3\,m of range. It passed its own tests, because both sides
+shared the same stale default. There is now a test that feeds mixed pixels through
+both directions and fails when they disagree.
+
+\subsection{The gates}
+
+\texttt{tools/run\_all\_tests.sh} is the pre-flight gate, and it checks more than
+"does it compile":
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{3.4cm}p{10.2cm}@{}}
+\toprule
+\textbf{Gate} & \textbf{What it catches} \\
+\midrule
+\texttt{check\_wiring}   & a node name that is not a parameter key; a launch entry that is
+  not built; two publishers of \texttt{map}$\to$\texttt{odom} \\
+\texttt{check\_artifacts} & a \texttt{--} inside an XML comment; a behaviour-tree node
+  that is not a Nav2 node; a pad dimension that disagrees with the pose maths \\
+\texttt{gen\_urdf --check} & a URDF out of date with the frame YAML \\
+\texttt{gen\_icd --check}  & the interface document out of date with the source \\
+\texttt{check\_bom}      & all-up mass outside the build hull \\
+\texttt{airframe}        & any derived constant disagreeing with the airframe model \\
+offline mission          & the score model \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Each of these exists because the corresponding mistake was made here at least once,
+usually producing no error message.
+
+% ===========================================================================
+\section{The geometry, and how it was measured}
+\label{sec:geometry}\label{sec:measured}
+
+\subsection{Where the numbers come from}
+
+The CAD is the authority for what the parts \emph{are}. It is not committed to this
+repository --- meshes are binary, they do not diff, and every clone would carry them
+forever --- so what is committed is \emph{the measurement}, as data:
+\texttt{hardware/cad/measurements.json}. A script extracts it; a test asserts the
+frame tree still agrees with it.
+
+\begin{lstlisting}[language=bash]
+tools/measure_cad.py ~/Downloads/"Final Drone Assembly.stl" --write
+\end{lstlisting}
+
+Two files matter. \texttt{Drone V.4.stl} is the airframe. \textbf{\texttt{Final
+Drone Assembly.stl} is the airframe with the OAK-D and the C1 modelled in place},
+which makes it the authority for sensor placement. Running the script against the
+airframe-only file is also worth doing: it has no sensors on it, so it exercises the
+structure-only path and catches a script that has started inventing cameras.
+
+\subsection{The measured table}
+
+Millimetres; heights above the deck.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Quantity} & \textbf{Measured} & \textbf{Cross-check} \\
+\midrule
+Overall envelope      & 300.97 $\times$ 300.99 & matches the stated 300\,mm \\
+Electronics box + cap & 36.35 & \emph{not} 53.4, which is the bracket \\
+Lidar mount           & 36.35, centreline, 42\,mm pattern & the C1's own base \\
+C1 tower height       & 41.30 & datasheet 41.3 \\
+C1 scan plane         & 59.41 & aperture lip, CAD $Z$ 89.2--89.6 \\
+Camera bracket top    & 53.4  & the thing that was once called "rear" \\
+OAK-D body            & 91.18 $\times$ 18.0 $\times$ 28.4 & datasheet 91 $\times$ 17.5 $\times$ 28 \\
+OAK-D optical face    & 73.90 & flat, no tilt \\
+OAK-D top             & 53.8  & clears the scan by 5.6 \\
+Forward axis          & CAD $+Y$ & the camera is at $+Y$ \\
+Duct rim / underside  & $+10$ / $-33$ & from \texttt{DUCT-1.stl}, $Z$ $-3$ to $+40$ \\
+Landing gear          & to $-108$ & ground clearance \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Three ways this went wrong, in order}
+
+Each of these shipped a wrong number into the frame tree. They are recorded because
+they are the reason the measuring script looks the way it does.
+
+\paragraph{1. The tallest thing is not the mount.} The lidar was placed 51\,mm off
+the centreline because the highest structure in the airframe was taken as its
+mount. It is the camera's bracket. The lidar stands on a cap plate on the
+centreline. \emph{Locate a feature by its mounting holes, not by height order.}
+
+\paragraph{2. The forward axis was assumed.} The camera is at CAD $+Y$, so $+Y$ is
+forward; an earlier revision was built on $-Y$. The route out was a voxel comparison
+of the assembly against the airframe alone: whatever is \emph{added} is the sensors,
+and the camera is unmistakably on one side.
+
+\paragraph{3. Numbers written in the wrong datum.} The duct's rim and underside
+were recorded as $0.0$ and $-3.0$ above the deck. Those are the duct part's own
+\emph{absolute} CAD $Z$ values, with the 30\,mm deck subtraction never applied. The
+true numbers are $+10$ and $-33$. This one mattered beyond tidiness: the lidar
+occlusion check compares the scan plane against the duct rim, so a $0.0$ rim made
+that check vacuous while it appeared to pass.
+
+\subsection{What a CAD measurement cannot tell you}
+
+An STL is triangle soup: no units, no part names, no feature tree. So the script:
+assumes millimetres but refuses to write anything implying a 30\,cm or 300\,m
+aircraft; identifies a part by matching \emph{all three} of its datasheet
+dimensions, which is how a bracket was excluded from being read as a camera; and
+flags every remaining inference in the data file rather than in a comment.
+
+It also cannot recover a duct's bore from an arbitrary mesh --- that comes from a
+rim-annulus fit on the duct part itself, with a residual, and should be re-run if
+the ducts are reprinted.
+
+% ===========================================================================
+\section{Status: what is proven, and what is not}
+\label{sec:status}
+
+This is the section to read before quoting any number from this manual.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{8.6cm}l@{}}
+\toprule
+\textbf{Claim} & \textbf{Evidence} & \textbf{Gate?} \\
+\midrule
+The mathematics closes to 600/600 & offline mission in \texttt{roxx\_core}, 6/6 tags, 0 false & yes \\
+The grid scores exactly       & cell-by-cell compare, 41/41 in the fixture & yes \\
+Survivor projection is self-consistent & mixed-pixel round-trip test & yes \\
+The frame tree matches the CAD & \texttt{measurements.json} vs the model & yes \\
+The airframe is self-consistent & derived-constant checks & yes \\
+The safety ladder works       & Rust unit tests, 19 cases & \textbf{skipped without cargo} \\
+It flies                      & \textbf{no flight has happened} & no \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\warningbox{600\,/\,600 is a model, not a flight.}
+The offline mission simulates raycast lidar, depth noise scaled by range, dedup and
+the mission state machine. It is a strong statement that the mathematics closes. It
+is not evidence that this aircraft flies a building.
+
+Four things are deliberately \emph{not} implemented, and the repository says so in
+the same place it says everything else:
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item \textbf{GTSAM is not linked.} What flies is a rigid \texttt{map}$\to$\texttt{odom}
+  fix at the anchor. That registers the grid correctly; it is not long-run drift
+  correction.
+\item \textbf{Cartographer is configured, not vendored.} It comes from the distro.
+\item \textbf{The VIO is a stereo-depth-window solver}, not a full
+  visual-inertial sliding-window optimiser. Corridors with no texture will drift,
+  which is why the lidar odometry exists.
+\item \textbf{The neural-network blob is not in this repository}; there is a
+  documented procedure to flash it.
+\end{enumerate}
+
+\subsection{The bench tests that must happen before the first flight}
+
+Each has a pass criterion that can fail, and a named place for the number to end up.
+
+\begin{center}
+\small
+\begin{tabular}{@{}cp{5.4cm}p{5.4cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Test} & \textbf{Pass criterion} \\
+\midrule
+1  & lidar static scan in a known room & wall distance error $<0.03$\,m over 4\,m \\
+2  & ArUco pose at 0.5--3.0\,m & $\sigma$ within 25\,\% \\
+3  & downward camera quality gate & \texttt{good} on the pad, \texttt{too\_blurry} on a 6\,px smear \\
+4  & ToF vs tape, 0.2--2.0\,m & $<0.02$\,m error, no dropouts over 60\,s \\
+5  & endurance profile & RTH fires with the aircraft still able to fly home \\
+6  & thermal, 30\,min at 25\,$^\circ$C & no throttle event \\
+7  & corridor, 1.0\,m gap, 5 passes & zero contact \\
+8  & watchdog: kill telemetry mid-flight & RTH at $3.0\pm0.2$\,s, land at $8.0\pm0.4$\,s \\
+9  & GCS on the operator's own device & survives a browser refresh 10\,min in \\
+10 & full mission rehearsal & $\ge$5 of 6 survivors, exit within 900\,s \\
+11 & \textbf{lidar scan plane, by tape} & $59.4\pm2$\,mm, \textbf{no shadow in a 360$^\circ$ sweep} \\
+12 & \textbf{OAK-D offset and tilt} & $73.9\pm2$\,mm, $0^\circ\pm1$, plumb line within 0.05\,m at 2\,m \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Tests 11 and 12 exist because those two numbers were wrong in this repository for a
+whole revision and nothing on a bench would have said so. \textbf{The CAD fixes what
+the design is; only a tape measure fixes what the build is.}
+
+% ===========================================================================
+\section{Operating it}
+\label{sec:operate}
+
+The pre-flight checklist is a printed sheet in \texttt{tools/flight\_checklists/}.
+Its rule is absolute: \textbf{if any line cannot be ticked, the aircraft does not
+take off.} There is no "we will sort it in the air" column. A launch-pad delay
+costs nothing; a crash costs 50 points and the airframe.
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Stage} & \textbf{The one thing that matters most} \\
+\midrule
+T$-$24\,h & gate green, \texttt{failed: 0}, offline mission 600 \\
+T$-$60\,min & airframe: 16 duct screws with a driver; no play in any arm \\
+T$-$30\,min & 12\,V present at the companion under load; lidar at 10\,Hz \\
+before arming & the ArUco is flat, matte, and measures 240 / 100 / 30\,mm \\
+before takeoff & the GCS is on \emph{the operator's device}; no panel greyed out \\
+arming & anchor seen exactly \emph{once} \\
+first 3\,m & the dot on the GCS moves the way the drone moves \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\notebox{The single most valuable line on the sheet.}
+If the drone's dot on the GCS moves the wrong way, \textbf{stop and land}. That is a
+frame sign, not a controller bug, and no amount of flying will fix it.
+
+\subsection{The two failures you cannot see}
+
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+\item \textbf{A fingerprint on the downward lens} is invisible at arm's length and
+  passes the image-quality gate as "blurry texture". Check it on the GCS feed, not
+  by eye.
+\item \textbf{An undervolted companion} does not fail loudly. It drops frames, then
+  browns out mid-mission. Check the 12\,V rail under load, with the camera and the
+  SSD active.
+\end{itemize}
+
+% ===========================================================================
+\section{Design decisions worth knowing}
+\label{sec:decisions}
+
+Four choices look arbitrary and are not.
+
+\paragraph{1. \texttt{map} is the ArUco, and one node owns \texttt{map}$\to$\texttt{odom}.}
+The scored grid is registered to the marker at the exit, so the cheapest correct
+thing is to make the marker \emph{be} the origin. Return and exit then become one
+manoeuvre. The cost of two publishers is not a crash; it is two smooth, mutually
+consistent worlds and a drone that teleports between them silently.
+
+\paragraph{2. The watchdog has no ROS dependency.} It must be able to land the
+aircraft while the graph is wedged. Its decisions leave through the blackbox file,
+which already fsyncs and already survives a power cut, and a separate bridge
+republishes them.
+
+\paragraph{3. Below 0.18\,m, landing is not a planning problem.} Nav2 plans in 2D on
+a rolling costmap; it cannot express "descend 5\,cm and shift left 3\,cm", and
+asking it to is how drones land on their own guards. Below commit height the descent
+is a profile table and a bearing controller --- and the image-quality gate stops
+applying \emph{on purpose}, because the last frame is one edge and rejecting it
+forever means hovering a centimetre above the pad.
+
+\paragraph{4. The GCS is read-only, and it ships with the mission.} Fifty points,
+all-or-nothing. The interface contains no publisher at all --- not a disabled one,
+not a confirm-only one --- because the cleanest way to forbid operator intervention
+is a process that cannot perform it.
+
+% ===========================================================================
+\appendix
+\section{Every constant on one page}
+\label{app:constants}
+
+\begin{center}
+\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+\textbf{Quantity} & \textbf{Symbol / key} & \textbf{Value} \\
+\midrule
+Motor diagonal              & $L$ & 234.0\,mm \\
+Adjacent motor centres      & $L/\sqrt2$ & 165.46\,mm \\
+Motor offset per axis       & & 82.73\,mm \\
+Propeller diameter          & $D$ & 127.0\,mm \\
+Duct bore                   & $B$ & 131.0\,mm \\
+Per-prop tip gap            & $(B-D)/2$ & 2.0\,mm (1.6\,\%) \\
+Duct envelope               & $2(82.73 + B/2)$ & 296.5\,mm \\
+Overall envelope            & $E$ & 300.0\,mm \\
+Duct wall, outermost        & $(E-E_{\text{ducts}})/2$ & 1.8\,mm \\
+Bore-to-bore between ducts  & & 34.5\,mm \\
+Estimated thrust loss       & & 8\,\% \\
+\midrule
+Half-extent (Nav2 footprint) & & 0.150\,m \\
+Inflation radius            & & 0.30\,m \\
+Lidar self-filter radius    & & 0.30\,m \\
+\midrule
+Deck datum (CAD $Z$)        & & $+30$\,mm \\
+Lidar mount height          & & 36.35\,mm above deck \\
+Lidar scan plane            & & 59.41\,mm above deck \\
+C1 scan above its base      & & 23.05\,mm \\
+OAK-D optical face          & & 73.90\,mm forward \\
+OAK-D body centre           & & 39.60\,mm above deck \\
+OAK-D top                   & & 53.80\,mm above deck \\
+Camera bracket top          & & 53.40\,mm above deck \\
+Duct rim / underside        & & $+10$ / $-33$\,mm \\
+Landing gear lowest         & & $-108$\,mm \\
+\midrule
+All-up mass                 & & 1429\,g \\
+Pack energy                 & & 108\,Wh (6S) \\
+Endurance                   & & 17--29\,min \\
+Survey altitude             & & 0.75\,m \\
+Commit height               & & 0.18\,m \\
+Scan rate                   & & 10\,Hz \\
+Arena                       & & $15\times15$\,m, 2.44\,m ceiling \\
+Grid                        & & 15$\times$15 cells of 1\,m \\
+Launch pad                  & & 0.61$\times$0.61\,m \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Where every number came from}
+\label{app:sources}
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{6.2cm}p{8.6cm}@{}}
+\toprule
+\textbf{Number} & \textbf{File} \\
+\midrule
+Airframe dimensions, tip gap, duct wall & \texttt{tools/roxx\_airframe.py} \\
+CAD measurements and their provenance   & \texttt{hardware/cad/measurements.json} \\
+All-up mass, cost, endurance warning     & \texttt{hardware/bom/bom.csv} \\
+Transforms                               & \texttt{ros2\_ws/src/roxx\_bringup/config/global\_frames.yaml} \\
+Generated transform tree                 & \texttt{hardware/urdf/roxx\_x4.urdf} \\
+Topics, types, frames (generated)        & \texttt{docs/system\_icd.md} \\
+Score model                              & \texttt{roxx\_core/roxx\_core/scoring.py} \\
+Watchdog thresholds                      & \texttt{roxx\_watchdog\_rs/src/rules.rs} \\
+Lidar driver parameters                  & \texttt{roxx\_rplidar\_driver/config/rplidar\_c1.yaml} \\
+Mission phases, survey altitude          & \texttt{roxx\_mission\_manager/config/mission\_manager.yaml} \\
+Landing profile, commit height           & \texttt{roxx\_landing\_ctrl/config/landing\_ctrl.yaml} \\
+What is proven and what is not           & \texttt{docs/validation\_plans.md} \\
+Pre-flight procedure                     & \texttt{tools/flight\_checklists/preflight\_checklist.md} \\
+Architecture rationale                   & \texttt{docs/trl2\_architecture.md} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{8mm}
+\begin{center}
+\color{roxxgrey}\small
+If a number in this document and the file disagree, the file is right and this
+document is stale --- regenerate, do not reconcile by hand.
+\end{center}
+
+\end{document}

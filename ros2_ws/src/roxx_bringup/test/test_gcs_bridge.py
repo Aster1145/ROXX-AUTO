@@ -138,6 +138,69 @@ def test_http_serves_page_state_and_refuses_unknown_paths(bridge):
         srv.shutdown()
 
 
+def test_parse_grid_accepts_the_live_wire_format(bridge, roxx_grid):
+    """The extractor publishes GridMap.to_json(): cells keyed by REFERENCE.
+
+    This is the regression test for a blank map. --selftest used to feed the page a
+    flat "000..." string, so the one format that never got exercised was the one the
+    drone actually sends. Live, cells arrived as a dict, the page indexed it
+    numerically, and every cell drew as unknown while the demo looked perfect.
+    """
+    g = roxx_grid(width=15, height=15, cell_size=1.0, origin_xy=(-0.5, -0.5))
+    g.set_cell_state(0, 6, roxx_grid.CellState.FREE if hasattr(roxx_grid, "CellState")
+                     else __import__("roxx_core.grid", fromlist=["CellState"]).CellState.FREE)
+    out = bridge.parse_grid(g.to_json())
+    assert len(out["cells"]) == 225
+    assert out["cells"][6 * 15 + 0] == "1"          # A07, free
+    assert out["cells"][6 * 15 + 1] == "0"          # B07, unknown
+
+
+def test_parse_grid_handles_all_three_shapes(bridge):
+    """dict-by-reference, row-major list, row-major string: same normalised result."""
+    import json as _json
+    assert bridge.parse_grid(_json.dumps({"cells": {"A01": 1}}))["cells"][0] == "1"
+    assert bridge.parse_grid(_json.dumps({"cells": [1, 0, 2]}))["cells"][:3] == "102"
+    assert bridge.parse_grid(_json.dumps({"cells": "102"}))["cells"][:3] == "102"
+
+
+def test_parse_grid_marks_walls_for_the_renderer(bridge):
+    """CellState 2 must survive the trip, or obstacles vanish behind "seen"."""
+    import json as _json
+    out = bridge.parse_grid(_json.dumps({"cells": {"B07": 2, "A07": 1}}))
+    assert out["walls"] == [6 * 15 + 1]
+    assert out["cells"][6 * 15 + 1] == "2"
+
+
+def test_parse_grid_never_invents_a_map(bridge):
+    """Bad JSON must report None so the caller can warn, not draw a confident empty."""
+    assert bridge.parse_grid("not json") is None
+    assert bridge.parse_grid("")["cells"] == "0" * 225
+    short = bridge.parse_grid('{"cells": "11"}')
+    assert len(short["cells"]) == 225                       # padded, not truncated
+
+
+def test_selftest_demo_data_is_self_consistent(bridge):
+    """The demo map must not draw a survivor on top of a wall.
+
+    A demo that quietly contradicts itself teaches the operator to distrust the
+    page, which is the opposite of what a GCS is for.
+    """
+    import json as _json
+    grid = bridge.parse_grid(_json.dumps(bridge.selftest_grid()))
+    for x, y in [(0.0, 6.0), (4.0, 5.0), (5.0, 6.0), (5.0, 7.0), (7.0, 5.0), (8.0, 6.0)]:
+        i, j, inside = bridge.xy_to_cell(x, y)
+        assert inside
+        assert grid["cells"][j * 15 + i] != "2", f"survivor at {bridge.cell_ref(i, j)} is in a wall"
+
+
+def test_page_draws_walls_and_survivors_from_state(bridge):
+    """The page must carry the code paths for walls, trail and sparkline."""
+    page = bridge.PAGE
+    for marker in ("cell wall", "cell hit", "id = 'trail'", "drawSpark",
+                   "setAttribute('class', 'tag')", "is-stale", "drawTrail"):
+        assert marker in page, marker
+
+
 def test_bridge_has_no_write_path(bridge):
     """Brief 4: no waypoint adjustment, no localisation correction, from the GCS.
 

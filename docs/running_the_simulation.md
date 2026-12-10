@@ -179,24 +179,38 @@ independently of the survivor logic, not riding on it.
 python3 ros2_ws/src/roxx_bringup/scripts/gcs_bridge.py --selftest --port 8080
 ```
 
-Open `http://localhost:8080/`. You get the 15 × 15 reference grid, the drone's
-cell, and the survivor tag list, refreshing once per second.
+Open `http://localhost:8080/`, or whatever host the laptop is on — the page is
+served over plain HTTP with no CDN and no build step, so it loads on the phone in
+a judge's pocket as well as the operator's laptop.
 
-With `--selftest` it serves **seeded demo data**, so the panels populate. Without
-`--selftest` it needs `rclpy` and refuses to start on a laptop without ROS — it
-says so plainly rather than serving a blank page that looks like a crash:
+What is on the page:
+
+| Panel | What it shows |
+|---|---|
+| **Arena grid** | 15 × 15 at 1 m, unexplored / free / wall, survivor cells in amber, the aircraft with a live trail of where it has been |
+| **Mission** | the phase stepper — PREFLIGHT → TAKEOFF → EXPLORE → RETURN → ALIGN → LAND → DONE, ABORT in red |
+| **Vehicle** | altitude with a 70-sample sparkline, position, cell reference, frontier count, watchdog decision, exit reason |
+| **Tagged survivors** | one row per survivor: scored cell reference, observed x/y, observation count, confidence bar |
+
+Everything is live at 1 Hz. The `--freeze` flag makes the demo data age instead of
+refreshing, which is how you show the staleness behaviour on purpose.
+
+The staleness behaviour is the actual safety feature, and it is worth pointing at
+while the page is up. When a topic stops arriving, three things happen:
+
+- the affected panel dims and gets a **`STALE`** badge
+- the header link pill turns amber and counts the dead topics
+- a banner names them: **`Not receiving map grid, mission phase. Values on this
+  page may be out of date — do not fly on them.`**
+
+The aircraft card stays lit while pose is only momentarily stale; a genuinely dead
+link turns the pill red and says `link lost` rather than leaving a plausible frozen
+screen.
 
 ```
-rclpy not available (No module named 'rclpy'). Use --selftest to review the page offline.
+# watch it decay, then recover
+python3 ros2_ws/src/roxx_bringup/scripts/gcs_bridge.py --selftest --freeze
 ```
-
-The staleness behaviour is worth pointing out while the page is up, because it is
-the actual safety feature and it is visible in the code. When a topic stops
-arriving, the page does two things:
-
-- the affected panel is dimmed and tagged `(stale)`
-- a banner appears: **`Not receiving: map grid, mission phase. Numbers on this
-  page may be out of date.`**
 
 Each feed carries its own `stale` flag in `/api/state`, so one dead topic dims one
 panel rather than blanking the whole display:
@@ -208,6 +222,11 @@ curl -s http://localhost:8080/api/state \
 
 > A GCS that shows a frozen altitude as a healthy hover is how an operator stops
 > looking at it. This one refuses to lie quietly.
+
+The page is a single HTML string in `gcs_bridge.py`, so there is no asset pipeline
+to break and no dependency to install. It is read-only by construction: the module
+contains no publisher at all, which is what Brief 4 requires and what
+`test_bridge_has_no_write_path` enforces.
 
 Check the JSON the page is polling:
 

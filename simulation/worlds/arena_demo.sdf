@@ -14,7 +14,7 @@
     1. the costmap inflation radius against a real 1 m corridor (0.35 m each side leaves
        0.30 m of centre line: enough to fly, not enough to be sloppy);
     2. the RPLIDAR scan matching in a space where the walls are actually at 90 degrees and
-       the scan is actually 360 beams at 5.5 Hz;
+       the scan is actually 500 beams at 10 Hz (RPLIDAR C1);
     3. the downward camera and ArUco pose through the real gz->ROS bridge, including the
        `image`->`image_raw` rename that Ingition performs and that has broken every
        simulation integration ever written.
@@ -30,9 +30,9 @@
 <sdf version="1.9">
   <world name="roxx_arena">
 
-    <!-- Physics: a quadrotor with a Velodyne-class LIDAR needs a small step; the Pi 5
-         cannot keep up with a 1 ms step and four cameras, so 4 ms is the compromise that
-         still resolves a 0.28 m/s descent (1.1 mm per step). -->
+    <!-- Physics: a quadrotor with a LIDAR needs a small step; the companion computer
+         cannot keep up with a 1 ms step and four camera streams, so 4 ms is the
+         compromise that still resolves a 0.28 m/s descent (1.1 mm per step). -->
     <physics name="4ms" type="ignored">
       <max_step_size>0.004</max_step_size>
       <real_time_factor>1.0</real_time_factor>

@@ -79,7 +79,7 @@ def generate_launch_description():
              parameters=[{"use_sim_time": use_sim}],
              output="screen"),
 
-        # ---- RPLIDAR A1 ----------------------------------------------------------
+        # ---- RPLIDAR C1 (10 Hz, 0.72 deg) -----------------------------------------
         Node(package="ros_gz_bridge", executable="parameter_bridge",
              name="scan_bridge",
              arguments=["/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan"],

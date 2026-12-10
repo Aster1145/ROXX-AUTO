@@ -803,8 +803,14 @@ source ros2_ws/install/setup.bash
 ros2 launch roxx_bringup sensors_only.launch.py     # hardware, sensors only
 ros2 launch roxx_bringup mapping_teleop.launch.py   # mapping + manual flight
 ros2 launch roxx_bringup full_mission.launch.py     # the scored run
-ros2 launch simulation sim_full_stack.launch.py     # the same, in Gazebo
+% ros2 launch simulation sim_full_stack.launch.py   # Gazebo: NOT YET RUNNABLE
 \end{lstlisting}
+
+The Gazebo line is commented out on purpose. The arena world is complete, but
+\texttt{simulation/} is not a ROS~2 package and the world contains no aircraft
+model, so the command cannot resolve and there is nothing to fly.
+\texttt{docs/running\_the\_simulation.md} explains what is missing and what the
+offline simulator can demonstrate today.
 
 \texttt{full\_mission.launch.py} starts things in a deliberate order: the watchdog
 first, sensors before estimators, Nav2 only after the map has content, and the

@@ -55,7 +55,9 @@ colcon build --base-paths ros2_ws/src && source ros2_ws/install/setup.bash
 ros2 launch roxx_bringup sensors_only.launch.py       # hardware, sensors only
 ros2 launch roxx_bringup mapping_teleop.launch.py     # mapping + manual flight
 ros2 launch roxx_bringup full_mission.launch.py       # the scored run
-ros2 launch simulation sim_full_stack.launch.py        # the same mission launch, in Gazebo
+# ros2 launch simulation sim_full_stack.launch.py      # Gazebo: NOT YET RUNNABLE.
+#   simulation/ is not a ROS 2 package and the world has no drone model.
+#   See docs/running_the_simulation.md §5 before trying this.
 ```
 
 `full_mission.launch.py` starts the watchdog first, sensors before estimators, Nav2 after the
@@ -87,6 +89,7 @@ in a way that produced no error message.
 │   ├── trl2_architecture.md      ← the four decisions, and what is deliberately not built
 │   ├── system_icd.md             ← GENERATED from the source (topics, types, frames)
 │   ├── validation_plans.md       ← what is proven, by what, and what is not
+│   ├── running_the_simulation.md ← ★ how to demo it, and what it does NOT prove
 │   ├── corridor_1m_test_plan.md  ├── endurance_30min_test_plan.md
 │   └── thermal_bench_plan.md     └── reports/            ← flight evidence goes here
 ├── roxx_core/                    ← ★ pure-Python mission kernel: grid, survivor, frontier,
